@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>时序脉冲</title>
+<style>
+:root{color-scheme:dark;--b:#19c3ff;--a:#ffb020;--t:#dff6ff;--gl:rgba(16,22,44,.55);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;background:#05070f;color:var(--t);font:13px ui-monospace,Menlo,Consolas,monospace;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.6)),repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px)}
+.g{background:var(--gl);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);border:1px solid rgba(170,225,255,.22);border-radius:18px;box-shadow:0 10px 34px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.14)}
+.hid{display:none!important}
+#hud>*{position:fixed;z-index:3;pointer-events:none}
+#hl{left:14px;top:calc(14px + env(safe-area-inset-top,0px));padding:10px 16px;max-width:min(420px,42vw)}
+#hl b{letter-spacing:.14em;font-size:13px}#hint{opacity:.78;margin-top:3px;font-size:11px;transition:opacity 1s}
+#ring{left:50%;margin-left:-38px;top:calc(10px + env(safe-area-inset-top,0px));width:76px;height:76px;border-radius:50%;display:grid;place-items:center}
+#ring svg{position:absolute;inset:0}#tt{font-size:16px;font-weight:700;position:relative}
+#pol{right:14px;top:calc(14px + env(safe-area-inset-top,0px));width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:700;border:2px solid}
+#tl{left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(340px,90vw);padding:10px 14px}
+.r{display:flex;align-items:center;gap:8px;margin:4px 0}.r i{font-style:normal;width:32px;opacity:.7;font-size:10px}
+.r u{flex:1;height:6px;background:rgba(255,255,255,.08);border-radius:3px;position:relative;text-decoration:none}
+.r s{position:absolute;left:0;top:0;height:100%;border-radius:3px;background:#9aa7ff;opacity:.7}.r:last-child s{background:var(--b);opacity:1}
+.r em{position:absolute;top:-3px;width:2px;height:12px;background:#fff;box-shadow:0 0 6px #fff}
+.scr{position:fixed;inset:0;z-index:5;display:grid;place-items:center;text-align:center;background:rgba(3,5,12,.5);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 0;box-sizing:border-box}
+.scr>div{padding:28px 34px;max-width:94vw;box-sizing:border-box}
+h1{font-size:clamp(28px,7vw,64px);letter-spacing:.14em;margin:0 0 8px;text-shadow:0 0 22px var(--b),3px 0 var(--a),-3px 0 #ff2a5f}
+h2{letter-spacing:.18em;margin:0 0 12px}.sub{opacity:.75;letter-spacing:.18em;margin:0 0 24px}.keys{opacity:.65;margin-top:22px;line-height:1.8}
+button{font:inherit;color:var(--t);cursor:pointer;margin:5px;padding:12px 22px;letter-spacing:.12em;background:rgba(40,70,130,.35);border:1px solid rgba(170,225,255,.35);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:.15s}
+button:hover:not(:disabled){background:rgba(25,195,255,.3);box-shadow:0 0 22px rgba(25,195,255,.5);transform:translateY(-2px)}
+button:disabled{opacity:.35;cursor:not-allowed}
+.btn-mobile{background:rgba(25,195,255,.22);border-color:rgba(25,195,255,.65);color:#dff6ff;box-shadow:0 0 16px rgba(25,195,255,.25)}
+.btn-mobile:hover:not(:disabled){background:rgba(25,195,255,.4);box-shadow:0 0 24px rgba(25,195,255,.65)}
+.mode-pill{margin-top:8px;padding:7px 14px;font-size:11px;border-radius:99px;opacity:.85}
+#modes{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:780px;margin:16px auto}
+.mcard{width:210px;padding:20px 16px;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center}
+.mcard b{font-size:20px;letter-spacing:.15em}.mcard .tag{font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid currentColor}
+.mcard small{opacity:.78;line-height:1.6}
+.m-easy b,.m-easy .tag{color:#52ffa8}.m-normal b,.m-normal .tag{color:var(--b)}.m-hard b,.m-hard .tag{color:#ff4d6d}
+.m-easy:hover{box-shadow:0 0 24px rgba(82,255,168,.4)!important;border-color:#52ffa8!important}
+.m-hard:hover{box-shadow:0 0 24px rgba(255,77,109,.45)!important;border-color:#ff4d6d!important}
+#mode-bar{opacity:.85;margin-bottom:12px;font-size:12px;letter-spacing:.1em}
+#cards{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:860px;max-height:56vh;overflow-y:auto;padding:8px 10px}
+#cards::-webkit-scrollbar{width:6px}#cards::-webkit-scrollbar-thumb{background:rgba(25,195,255,.35);border-radius:3px}
+.card{width:122px;padding:13px 6px;display:flex;flex-direction:column;gap:5px;align-items:center}.card b{font-size:22px;color:var(--b)}.card span{font-size:12px}.card small{opacity:.7;font-size:10px}
+.big{font-size:26px;color:var(--b)}
+#btn-guide{position:fixed;right:18px;top:calc(18px + env(safe-area-inset-top,0px));z-index:6;padding:10px 18px;font-size:13px;border-color:rgba(82,255,168,.5);color:#52ffa8}
+#btn-guide:hover{box-shadow:0 0 22px rgba(82,255,168,.45)}
+#guide .g{max-width:820px;width:90vw;max-height:84vh;display:flex;flex-direction:column;text-align:left;padding:24px 28px}
+#guide-body{overflow-y:auto;padding-right:8px;line-height:1.75;font-size:12.5px}
+#guide-body::-webkit-scrollbar{width:6px}#guide-body::-webkit-scrollbar-thumb{background:rgba(25,195,255,.35);border-radius:3px}
+.gsec{margin-bottom:16px;padding:12px 16px;background:rgba(10,16,34,.55);border:1px solid rgba(170,225,255,.14);border-radius:12px}
+.gsec h3{margin:0 0 8px;font-size:14px;color:var(--b);letter-spacing:.12em}
+.gsec ul{margin:4px 0 0;padding-left:18px}.gsec li{margin:4px 0}
+.tagc{display:inline-block;padding:1px 7px;border-radius:6px;font-weight:700;margin:0 2px}
+.cb{background:rgba(25,195,255,.18);color:#19c3ff;border:1px solid #19c3ff}
+.ca{background:rgba(255,176,32,.18);color:#ffb020;border:1px solid #ffb020}
+.cg{background:rgba(82,255,168,.18);color:#52ffa8;border:1px solid #52ffa8}
+.cr{background:rgba(255,77,109,.18);color:#ff4d6d;border:1px solid #ff4d6d}
+#tut-box{left:14px;top:calc(68px + env(safe-area-inset-top,0px));width:min(365px,88vw);padding:12px 14px;pointer-events:auto!important;text-align:left;font-size:12px;line-height:1.65;z-index:4;transition:all .2s}
+#tut-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+#tut-hd b{color:#52ffa8;font-size:13px;letter-spacing:.08em}
+#tut-hd .tbtns{display:flex;gap:4px}
+#tut-hd button{margin:0;padding:3px 9px;font-size:11px;border-radius:8px;letter-spacing:.05em}
+#tut-live{margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(25,195,255,.14);border:1px solid rgba(25,195,255,.4);color:#dff6ff;font-weight:700}
+#tut-box.col #tut-body,#tut-box.col #tut-live{display:none}
+html,body{touch-action:none}#tc{display:none}
+body.mobile #hud>#tc{display:block;position:fixed;inset:0;pointer-events:none;z-index:4}
+body.mobile #hl{max-width:calc(50vw - 56px);padding:8px 12px}
+body.mobile #hl b{font-size:11.5px;letter-spacing:.08em}
+body.mobile #tl{bottom:auto;top:calc(92px + env(safe-area-inset-top,0px));width:min(320px,90vw);padding:7px 12px}
+body.mobile #tut-box{top:calc(168px + env(safe-area-inset-top,0px));max-height:30vh;overflow-y:auto}
+#js{position:absolute;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:126px;height:126px;border-radius:50%;pointer-events:auto;touch-action:none;background:var(--gl);border:1px solid rgba(170,225,255,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 22px rgba(25,195,255,.15)}
+#kn{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(25,195,255,.38);border:1.5px solid var(--b);box-shadow:0 0 14px rgba(25,195,255,.45)}
+#bp{position:absolute;right:82px;top:calc(18px + env(safe-area-inset-top,0px));width:48px;height:48px;padding:0;margin:0;border-radius:50%;pointer-events:auto;touch-action:none;display:grid;place-items:center;font-size:15px}
+#tb{position:absolute;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:174px;height:174px;pointer-events:none}
+.tbtn{position:absolute;pointer-events:auto;touch-action:none;margin:0;padding:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .08s,box-shadow .15s,opacity .15s,border-color .15s,color .15s,background .15s}
+.tbtn:hover:not(:disabled){transform:none}
+.tbtn.act{transform:scale(.91)!important;filter:brightness(1.25)}
+.tbtn .t-ico{font-size:18px;font-weight:700}
+.tbtn .t-txt{font-size:12px;font-weight:700;letter-spacing:.08em}
+.tbtn .t-sub{font-style:normal;font-size:10px;opacity:.9}
+#bf{right:0;bottom:0;width:86px;height:86px;border-width:2px}
+#br{left:0;bottom:4px;width:74px;height:74px;border-color:rgba(199,139,255,.7);color:#e6c9ff;background:rgba(120,60,180,.28);box-shadow:0 0 16px rgba(199,139,255,.28)}
+#br.dim{opacity:.42;box-shadow:none}
+#bd{right:4px;top:0;width:74px;height:74px;border-color:rgba(82,255,168,.6);color:#b8ffe0;background:rgba(30,110,90,.28);box-shadow:0 0 16px rgba(82,255,168,.22)}
+#bd.cd{opacity:.46;box-shadow:none}
+@media (max-width:520px){
+ #title>div{padding:22px 18px}
+ #btn-guide{top:calc(10px + env(safe-area-inset-top,0px));right:10px;padding:8px 12px;font-size:12px}
+}
+@media (max-height:480px){
+ body.mobile #ring{transform:scale(.82);transform-origin:top center}
+ body.mobile #pol{width:48px;height:48px;font-size:21px}
+ body.mobile #bp{right:70px;top:calc(14px + env(safe-area-inset-top,0px));width:44px;height:44px}
+ body.mobile #tl{top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(240px,36vw);padding:6px 10px}
+ body.mobile #tut-box{top:calc(58px + env(safe-area-inset-top,0px));width:min(300px,42vw);max-height:42vh}
+ body.mobile #js{left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:104px;height:104px}
+ body.mobile #kn{width:44px;height:44px;margin:-22px}
+ body.mobile #tb{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:152px;height:152px}
+ body.mobile #bf{width:76px;height:76px}
+ body.mobile #br,#bd{width:64px;height:64px}
+}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud" class="hid">
+ <div id="hl" class="g"><b id="lv"></b><div id="hint"></div></div>
+ <div id="tut-box" class="g hid"><div id="tut-hd"><b id="tut-title">教学引导</b><div class="tbtns"><button onclick="openGuide()">规则总览</button><button id="tut-tog" onclick="togTut()">收起</button></div></div><div id="tut-body"></div><div id="tut-live"></div></div>
+ <div id="ring" class="g"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="32" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle id="rg" cx="38" cy="38" r="32" fill="none" stroke="#19c3ff" stroke-width="5" stroke-linecap="round" stroke-dasharray="201" transform="rotate(-90 38 38)"/></svg><span id="tt">12.0</span></div>
+ <div id="pol" class="g">0</div>
+ <div id="tl" class="g"><div class="r"><i>残影1</i><u><s></s><em></em></u></div><div class="r"><i>残影2</i><u><s></s><em></em></u></div><div class="r"><i>残影3</i><u><s></s><em></em></u></div><div class="r"><i>你</i><u><s></s><em></em></u></div></div>
+ <div id="tc"><div id="js"><i id="kn"></i></div><button id="bp" class="g" aria-label="暂停游戏">⏸</button><div id="tb"><button id="bd" class="tbtn"><span class="t-ico">⚡</span><span class="t-txt">冲刺</span></button><button id="br" class="tbtn"><span class="t-ico">⟲</span><span class="t-txt">回溯</span></button><button id="bf" class="tbtn"><span class="t-ico">⇄</span><span class="t-txt">变色</span><i class="t-sub">0 蓝</i></button></div></div>
+</div>
+<div id="title" class="scr"><button id="btn-guide" class="g" onclick="startTut()">📖 新手教学</button><div><h1>时序脉冲</h1><p class="sub">时空信号路由 · 多模式时间循环挑战</p><div id="title-btns"><button onclick="enterPC()">▶ 电脑开始</button><button id="btn-mobile" class="btn-mobile" onclick="enterMobile()">📱 手机入口</button><button id="btn-exit" onclick="/* 预留退出功能 */">退出游戏</button></div><div><button id="btn-mode-toggle" class="mode-pill" onclick="toggleMobileMode()"></button></div><p id="keys-hint" class="keys">WASD / 方向键 移动 · SHIFT 冲刺 · 空格键 切换极性 0/1<br>R 提前回溯 · P 暂停 · 利用你的残影协同作战</p></div></div>
+<div id="guide" class="scr hid"><div class="g"><h2 style="text-align:center;margin-bottom:14px">📖 新手教学 · 核心规则详解</h2><div id="guide-body">
+ <div class="gsec"><h3>一、基础操作与核心目标</h3><ul>
+  <li><b>移动与冲刺</b>：使用 <code>WASD</code> 或方向键移动，按 <code>SHIFT</code> 向移动方向高速冲刺（冷却 0.7 秒，脚下圆环显示冷却进度）。</li>
+  <li><b>切换极性</b>：按 <code>空格键</code> 在 <span class="tagc cb">0 蓝色</span> 与 <span class="tagc ca">1 琥珀色</span> 之间切换，机身外圈与右上角数字会实时变化。</li>
+  <li><b>时间回溯与暂停</b>：按 <code>R</code> 立即回溯生成残影；按 <code>P</code> 或 <code>ESC</code> 暂停游戏。</li>
+  <li><b>通关目标</b>：满足所有信号要求后，触碰场地中的 <span class="tagc cg">绿色六边形核心</span> 即可过关。</li>
+ </ul></div>
+ <div class="gsec"><h3>二、各种颜色与元素代表什么？</h3><ul>
+  <li><span class="tagc cb">0 蓝色</span> / <span class="tagc ca">1 琥珀色</span>（玩家极性）：决定你与光线、力场和极性踏板的交互方式。</li>
+  <li><b>发光光线 / 激光束</b>（从方形炮口射出的实线高亮光束，有的静止、有的摆动扫描）：分为 <span class="tagc cb">蓝色光线</span> 与 <span class="tagc ca">琥珀色光线</span>。</li>
+  <li><b>能量力场</b>（带有流动虚线边框的半透明矩形墙）：分为 <span class="tagc cb">蓝色力场</span> 与 <span class="tagc ca">琥珀色力场</span>。</li>
+  <li><b>信号踏板</b>（地面圆环）：外环颜色（紫/粉/青/白）代表不同信号通道；<b>内圈若带有蓝色或琥珀色小环</b>，表示该踏板必须匹配对应极性才能点亮！无连线门的独立圆环是提示残影挡光的位置。</li>
+  <li><b>闸门与核心状态</b>：<span class="tagc cr">红色</span> 代表锁定/阻挡（门关闭或核心尚缺信号）；当所需通道全部激活，状态转为 <span class="tagc cg">绿色</span> 即可通过门或触碰核心通关！</li>
+ </ul></div>
+ <div class="gsec"><h3>三、光线、力场规则 &amp; 什么时候需要变色？（必读！）</h3><ul>
+  <li><b>光线（激光）法则 —【同色安全，异色致命】</b>：<br>当你的极性与光线颜色 <b>相同</b> 时（如你是 <span class="tagc ca">琥珀色 1</span> 穿过 <span class="tagc ca">琥珀色光线</span>），光线对你完全无害；若颜色 <b>不同</b>，触碰光线会瞬间被击毁！</li>
+  <li><b>力场法则 —【异色穿透，同色反弹】</b>（与光线正好相反！）：<br>当你的极性与力场颜色 <b>不同</b> 时（如你是 <span class="tagc ca">琥珀色 1</span> 穿过 <span class="tagc cb">蓝色力场</span>），可以直接穿透；若颜色 <b>相同</b>，会被力场强力弹开！</li>
+  <li><b>什么时候必须变色？</b><br>
+   ① 看到前方有<b>力场</b>阻碍 → 按空格切换成 <b>与力场相反的颜色</b> 直接穿过（若想借力反弹则保持同色）。<br>
+   ② 看到前方有<b>激光光线</b>挡路 → 按空格切换成 <b>与光线相同的颜色</b> 免疫通过。<br>
+   ③ 看到<b>同色力场 + 同色光线</b>重合封锁（如「防火屏障」）：不能单靠一次变色强穿（同色能免疫光线但过不去同色力场，异色能过力场但会被光线击杀）！正确解法：<b>先切换为与光线同色，站在护盾踏板上录制残影挡住光线，回溯后再切回异色穿过力场！</b><br>
+   ④ 看到带<b>彩色内环的踏板</b> → 切换成与内环相同的颜色踩上去才能激活。</li>
+ </ul></div>
+ <div class="gsec"><h3>四、时间循环与残影（Echo）协同技巧</h3><ul>
+  <li>每轮循环倒计时（简单 15秒 / 正常 12秒 / 困难 8.25秒）结束或主动按 <code>R</code> 时，时间回溯，上一轮的路线与极性变化会变成<b>残影</b>（最多保留最近 3 个：<code>残1</code>、<code>残2</code>、<code>残3</code>）。</li>
+  <li><b>残影可以帮你</b>：① 踩住踏板持续开门或为绿色核心充能；② 站在激光路径上<b>物理阻挡光线</b>（墙壁与关闭的门也能挡光）。</li>
+  <li><b>最关键的进阶技巧</b>：残影只存在你当时录制的时长（例如第 2 秒就按 <code>R</code>，残影第 2 秒就会消失）。想让残影长期按住踏板或挡光，<b>踩到位后请原地多停留几秒再按 <code>R</code>（或等时间走完）</b>！</li>
+ </ul></div>
+</div><div style="text-align:center;margin-top:14px"><button onclick="closeGuide()">我知道了 · 返回</button></div></div></div>
+<div id="mode" class="scr hid"><div><h2>选择难度模式</h2><p class="sub" style="margin-bottom:14px">请根据挑战节奏选择循环时间与光柱速度</p><div id="modes">
+ <button class="mcard g m-easy" onclick="pickMode('easy')"><b>简单模式</b><span class="tag">47 关 · 15秒循环</span><small>每个残影时间 15 秒<br>光柱扫射速度较慢 (0.55×)<br>循序渐进掌握全部机制</small></button>
+ <button class="mcard g m-normal" onclick="pickMode('normal')"><b>正常模式</b><span class="tag">42 关 · 12秒循环</span><small>每个残影时间 12 秒<br>标准光柱速度 (1.0×)<br>原版经典节奏与丰富扩展</small></button>
+ <button class="mcard g m-hard" onclick="pickMode('hard')"><b>困难模式</b><span class="tag">30 关 · 8.25秒循环</span><small>每个残影时间 8.25 秒<br>高密度光柱与极速配合<br>极限压缩时间循环挑战</small></button>
+</div><p><button onclick="go('title')">‹ 返回</button></p></div></div>
+<div id="sel" class="scr hid"><div><h2 id="sel-title">选择节点</h2><div id="mode-bar"></div><div id="cards"></div><p><button onclick="go('mode')">‹ 切换模式</button><button onclick="go('title')">主菜单</button></p></div></div>
+<div id="pause" class="scr hid"><div class="g"><h2>已暂停</h2><button onclick="resume()">继续</button><br><button onclick="load(lv)">重新开始</button><br><button id="pause-mode-btn" onclick="toggleMobileMode()"></button><br><button onclick="go('sel')">关卡选择</button><br><button onclick="go('mode')">切换模式</button><br><button onclick="go('title')">返回首页</button></div></div>
+<div id="win" class="scr hid"><div class="g" id="wb"></div></div>
+<script>
+'use strict';
+const W=960,H=600,DT=1/60,PR=10,PI=Math.PI,COL=['#19c3ff','#ffb020'],PC=['#c78bff','#ff7ad9','#7affc8','#fff'];
+const $=s=>document.querySelector(s),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,rnd=(a,b)=>a+Math.random()*(b-a);
+const cv=$('#c'),cx=cv.getContext('2d'),off=document.createElement('canvas'),ox=off.getContext('2d'),tint=document.createElement('canvas'),tx=tint.getContext('2d');
+const KEY='chronopacket.cn.v2';let store={easy:{},normal:{},hard:{},tut:{}};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.easy&&d.normal&&d.hard){store=d;store.tut=store.tut||{}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+
+class AudioEngine{
+ init(){if(this.c){if(this.c.state==='suspended')this.c.resume();return}
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=this.c=new C();
+  this.m=c.createGain();this.m.gain.value=.5;this.m.connect(c.destination);
+  const n=c.sampleRate;this.nb=c.createBuffer(1,n,n);const d=this.nb.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+  this.dr=c.createOscillator();this.dr.type='sawtooth';this.dr.frequency.value=55;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=170;
+  const g=c.createGain();g.gain.value=.045;this.dr.connect(f);f.connect(g);g.connect(this.m);this.dr.start()}
+ osc(type,f0,f1,d,v,delay=0,flt){const c=this.c;if(!c)return;const t=c.currentTime+delay,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);
+  if(f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  let n=o;if(flt){const b=c.createBiquadFilter();b.type=flt[0];b.frequency.value=flt[1];o.connect(b);n=b}n.connect(g);g.connect(this.m);o.start(t);o.stop(t+d+.05)}
+ noise(d,v,type,f0,f1){const c=this.c;if(!c)return;const t=c.currentTime,s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this.nb;f.type=type;
+  f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  s.connect(f);f.connect(g);g.connect(this.m);s.start(t);s.stop(t+d+.05)}
+ click(p=1){this.osc('square',1800*p,600*p,.04,.1,0,['highpass',900]);this.noise(.03,.07,'highpass',3000,3000)}
+ dash(){this.osc('sawtooth',260,1100,.12,.08,0,['lowpass',2400]);this.noise(.14,.1,'bandpass',800,3500)}
+ bump(v){this.noise(.09,.12*Math.min(1,v),'bandpass',1400,400);this.osc('sine',140,60,.1,.15*Math.min(1,v))}
+ sweep(){this.osc('sawtooth',1000,40,.6,.22,0,['lowpass',1400]);this.osc('sine',170,32,.7,.45);this.noise(.6,.14,'bandpass',4500,250)}
+ chord(b=330){[1,1.25,1.5,2,3].forEach((r,i)=>this.osc('sine',b*r,b*r,1,.07,i*.05))}
+ die(){this.noise(.5,.22,'lowpass',3500,90);this.osc('sawtooth',320,28,.5,.18,0,['lowpass',900])}
+ pulse(r){this.osc('sine',60+90*(1-r),48,.2,.07+.09*(1-r));if(r<.3)this.osc('triangle',1000,1000,.03,.04)}
+ drone(r){if(this.dr)this.dr.frequency.setTargetAtTime(55+45*(1-r),this.c.currentTime,.15)}
+}
+const aud=new AudioEngine();
+
+const MODES={
+ easy:{name:'简单模式',tl:900,sec:'15秒',lspd:.55,desc:'循环 15 秒 · 光柱速度较慢 (0.55×)',levels:[
+{n:'空旷原野',h:'使用 WASD 或方向键向右移动，触碰绿色核心',s:[80,300],c:[880,300,[]]},
+{n:'中央屏障',h:'绕过中央墙体，按 [SHIFT] 可向前冲刺',s:[80,300],w:[[470,140,20,320]],c:[880,300,[]]},
+{n:'交错通道',h:'沿着宽阔的 S 形通道前进到达核心',s:[80,120],w:[[320,0,20,420],[620,180,20,420]],c:[880,480,[]]},
+{n:'回字迷廊',h:'穿过迂回走廊，使用冲刺更快通过直道',s:[80,500],w:[[220,160,20,440],[460,0,20,440],[700,160,20,440]],c:[880,500,[]]},
+{n:'蓝幕初现',h:'按 [空格] 切换极性为琥珀色(1)，即可穿过蓝色力场',s:[80,300],f:[[473,0,14,600,0]],c:[880,300,[]]},
+{n:'双色相位',h:'力场会反弹同色目标 — 依次切换极性穿过两道力场',s:[80,300],f:[[320,0,14,600,0],[620,0,14,600,1]],c:[880,300,[]]},
+{n:'相位抉择',h:'上方是蓝色通道，下方是琥珀色通道，切换对应极性通过',s:[80,300],w:[[470,0,20,100],[470,220,20,160],[470,500,20,100]],f:[[473,100,14,120,0],[473,380,14,120,1]],c:[880,300,[]]},
+{n:'三段脉冲',h:'连续三次切换极性穿过三道力场',s:[80,300],f:[[260,0,14,600,0],[480,0,14,600,1],[700,0,14,600,0]],c:[880,300,[]]},
+{n:'力场回廊',h:'沿U形通道绕行，注意每段走廊中的力场颜色',s:[80,100],w:[[0,190,740,20],[220,390,740,20]],f:[[380,0,14,190,0],[540,210,14,180,1],[380,410,14,190,0]],c:[880,500,[]]},
+{n:'相位迷宫',h:'在多个房间之间穿梭，留意入口处的力场极性',s:[80,100],w:[[310,0,20,200],[310,340,20,260],[630,0,20,260],[630,400,20,200],[0,300,310,20]],f:[[313,200,14,140,0],[140,300,14,20,1],[633,260,14,140,1],[633,0,14,260,0]],c:[880,500,[]]},
+{n:'时间回声',h:'踩在踏板上然后按 [R] 回溯，你的残影会继续按住踏板',s:[80,300],w:[[470,0,20,240],[470,360,20,240]],d:[[470,240,20,120,[0]]],p:[[200,120,0]],c:[880,300,[]]},
+{n:'核心共振',h:'绿色核心也需要通道充能！让残影留在踏板上再触碰核心',s:[80,300],w:[[470,140,20,320]],p:[[200,480,0]],c:[860,120,[0]]},
+{n:'延时接力',h:'在踏板上多停留几秒再回溯，为自己留出充足的过门时间',s:[80,300],w:[[580,0,20,240],[580,360,20,240]],d:[[580,240,20,120,[0]]],p:[[340,100,0]],c:[880,480,[]]},
+{n:'双影协奏',h:'需要两个残影分别踩住两个踏板，才能开启大门',s:[80,300],w:[[580,0,20,240],[580,360,20,240],[310,220,20,160]],d:[[580,240,20,120,[0,1]]],p:[[200,110,0],[200,490,1]],c:[880,300,[]]},
+{n:'串联闸门',h:'先派残影1打开第一道门，再让残影2穿过第一道门打开第二道门',s:[70,300],w:[[320,0,20,240],[320,360,20,240],[640,0,20,240],[640,360,20,240]],d:[[320,240,20,120,[0]],[640,240,20,120,[1]]],p:[[160,110,0],[480,490,1]],c:[880,300,[]]},
+{n:'双锁核心',h:'残影1负责开门，残影2进门为远端核心充能',s:[70,300],w:[[440,0,20,240],[440,360,20,240]],d:[[440,240,20,120,[0]]],p:[[180,110,0],[660,490,1]],c:[860,120,[1]]},
+{n:'回廊接力',h:'一个残影停在上方踏板，你从右侧绕行进入下方大门',s:[80,120],w:[[0,280,760,20],[460,300,20,100],[460,500,20,100]],d:[[460,400,20,100,[0]]],p:[[640,120,0]],c:[100,450,[]]},
+{n:'中枢密室',h:'两个残影在左侧协同充能，打开中央密室大门并激活核心',s:[80,300],w:[[400,200,160,20],[400,380,160,20],[540,220,20,160],[400,220,20,30],[400,350,20,30]],d:[[400,250,20,100,[0]]],p:[[160,110,0],[160,490,1]],c:[480,300,[1]]},
+{n:'掩体绕行',h:'激光只沿直线照射并会被墙壁阻挡，从下方安全通道绕行',s:[80,120],w:[[410,270,140,20]],l:[[480,6,PI/2,0,0,1]],c:[880,120,[]]},
+{n:'同频免疫',h:'激光只会伤害不同极性的目标！按 [空格] 切换为琥珀色(1)即可穿过',s:[80,300],l:[[480,6,PI/2,0,0,1]],c:[880,300,[]]},
+{n:'慢速扫射',h:'观察激光摆动节奏，或切换为琥珀色直接通过',s:[80,300],l:[[480,6,PI/2,.55,.8,1]],c:[880,300,[]]},
+{n:'交替脉冲',h:'两道不同极性的慢速激光交替扫描，利用中央掩体调整极性',s:[80,300],w:[[450,220,60,160]],l:[[320,6,PI/2,.4,.9,1],[640,594,-PI/2,.4,.9,0]],c:[880,300,[]]},
+{n:'交叉火力',h:'上下两道慢速斜向激光，利用两侧宽阔柱体躲避并切换极性',s:[80,300],w:[[280,190,40,220],[640,190,40,220]],l:[[480,6,PI/2+.35,.28,.8,1],[480,594,-PI/2-.35,.28,.8,0]],c:[880,300,[]]},
+{n:'激光长廊',h:'穿过三段慢速扫描激光区，善用 [空格] 与 [SHIFT] 冲刺',s:[80,120],w:[[310,0,20,400],[630,200,20,400]],l:[[200,6,PI/2,.35,.9,1],[480,594,-PI/2,.35,.9,0],[760,6,PI/2,.35,.9,1]],c:[880,480,[]]},
+{n:'残影护盾',h:'切换琥珀色进入护盾踏板阻挡激光，回溯后切回蓝色穿过琥珀力场',s:[80,500],w:[[0,250,220,20],[0,330,80,20],[160,330,60,20],[200,270,20,22],[200,308,20,22]],f:[[200,292,760,16,1]],l:[[6,300,0,.01,1.2,1]],p:[[140,300,9]],c:[880,100,[]]},
+{n:'蓝焰屏障',h:'蓝色激光与蓝色力场同侧！先以蓝色站在护盾点，回溯后切琥珀色过力场',s:[80,100],w:[[0,250,80,20],[160,250,60,20],[0,330,220,20],[200,270,20,22],[200,308,20,22]],f:[[200,292,760,16,0]],l:[[6,300,0,.01,1.2,0]],p:[[140,300,9]],c:[880,500,[]]},
+{n:'下潜护盾',h:'蓝色力场与蓝色激光位于同一纵轴！先以蓝色进入底部护盾点，回溯后切琥珀色穿过',s:[80,300],w:[[430,400,20,60],[430,540,20,60],[510,400,20,200],[450,400,22,20],[488,400,22,20]],f:[[472,0,16,420,0]],l:[[480,594,-PI/2,.008,1.2,0]],p:[[480,480,9]],c:[880,300,[]]},
+{n:'竖井护盾',h:'纵贯全场的力场与激光！先以琥珀色进入顶部护盾点建立掩护，再切蓝色穿越',s:[80,300],w:[[430,0,20,60],[430,140,20,60],[510,0,20,200],[450,180,22,20],[488,180,22,20]],f:[[472,180,16,420,1]],l:[[480,6,PI/2,.008,1.2,1]],p:[[480,120,9]],c:[880,300,[]]},
+{n:'核心护盾',h:'核心前方由蓝色力场与激光共同封锁！先在上方护盾点阻断光束，再切换琥珀色进入',s:[80,300],w:[[700,0,20,60],[700,140,20,80],[780,0,20,220],[720,200,22,20],[758,200,22,20],[740,380,20,220]],f:[[742,200,16,180,0]],l:[[750,6,PI/2,.008,1.2,0]],p:[[750,120,9]],c:[880,300,[]]},
+{n:'双向防护',h:'分别用两个残影挡住上下两道防火墙激光，随后连续穿越两道力场',s:[80,520],w:[[0,150,220,20],[0,230,80,20],[160,230,60,20],[200,170,20,22],[200,208,20,22],[740,350,220,20],[740,430,60,20],[880,430,80,20],[740,370,20,22],[740,408,20,22]],f:[[200,192,760,16,1],[0,392,760,16,1]],l:[[6,200,0,.01,1.2,1],[954,400,PI,.01,1.2,1]],p:[[140,200,9],[820,400,9]],c:[880,80,[]]},
+{n:'极性门禁',h:'内圈有颜色的踏板要求匹配极性！切换为琥珀色踩住踏板并回溯，再穿过力场与激光',s:[80,300],w:[[470,0,20,240],[470,360,20,240]],d:[[470,240,20,120,[0]]],f:[[640,0,14,600,0]],l:[[770,6,PI/2,.35,.8,1]],p:[[200,120,0,1]],c:[880,300,[]]},
+{n:'激光与闸门',h:'躲避慢速激光前去踩住踏板开门，随后切换极性穿过右侧力场',s:[80,300],w:[[580,0,20,240],[580,360,20,240]],d:[[580,240,20,120,[0]]],f:[[740,0,14,600,1]],l:[[360,6,PI/2,.4,1.0,1]],p:[[180,120,0]],c:[880,300,[]]},
+{n:'极性穿梭',h:'穿过蓝色力场后需切回蓝色才能激活踏板，然后通过大门并躲过激光',s:[80,300],w:[[620,0,20,240],[620,360,20,240]],d:[[620,240,20,120,[0]]],f:[[280,0,14,600,0]],p:[[450,120,0,0]],l:[[770,6,PI/2,.4,1.0,0]],c:[880,300,[]]},
+{n:'光幕隔断',h:'先进入左下蓝色力场房间激活踏板并回溯，再躲避激光穿过右侧力场',s:[80,150],w:[[280,340,20,260]],f:[[0,340,280,14,0],[680,0,14,600,1]],l:[[490,6,PI/2,.45,.9,1]],p:[[140,480,0]],c:[880,300,[0]]},
+{n:'双极协防',h:'上下两路各有一个极性踏板，回溯出两个残影打开大门，躲避终点激光',s:[80,300],w:[[160,290,400,20],[560,0,20,240],[560,360,20,240]],d:[[560,240,20,120,[0,1]]],f:[[340,0,14,290,0],[340,310,14,290,1]],p:[[450,120,0,0],[450,480,1,1]],l:[[740,6,PI/2,.45,.9,1]],c:[880,300,[]]},
+{n:'门后防线',h:'残影1负责开启第一道门，残影2进门挡住激光，你再穿过琥珀力场',s:[60,300],w:[[320,0,20,240],[320,360,20,240],[340,400,80,20],[480,400,60,20],[340,480,200,20],[520,420,20,22],[520,458,20,22]],d:[[320,240,20,120,[0]]],f:[[520,442,440,16,1]],l:[[346,450,0,.01,1.2,1]],p:[[160,110,0],[460,450,9]],c:[880,540,[]]},
+{n:'镜像相位',h:'在两道慢速激光间激活上下踏板，穿越蓝色力场与双通道大门',s:[80,300],w:[[700,0,20,240],[700,360,20,240]],d:[[700,240,20,120,[0,1]]],f:[[540,0,14,600,0]],l:[[340,6,PI/2,.4,.9,1],[340,594,-PI/2,.4,.9,0]],p:[[200,110,0],[200,490,1]],c:[880,300,[]]},
+{n:'同步链路',h:'双残影串联两道门与力场，最后切换极性避开终局激光到达核心',s:[60,300],w:[[300,0,20,240],[300,360,20,240],[620,0,20,240],[620,360,20,240]],d:[[300,240,20,120,[0]],[620,240,20,120,[1]]],f:[[460,0,14,600,1]],l:[[770,6,PI/2,.4,.9,1]],p:[[150,110,0,1],[380,490,1,0]],c:[880,300,[]]},
+{n:'交叉护盾',h:'用残影1在左侧护盾点挡住激光，残影2按住下方极性踏板解锁大门',s:[80,520],w:[[0,210,220,20],[0,290,80,20],[160,290,60,20],[200,230,20,22],[200,268,20,22],[640,0,20,120],[640,240,20,360]],d:[[640,120,20,120,[0]]],f:[[200,252,760,16,1]],l:[[6,260,0,.01,1.2,1],[800,6,PI/2,.4,.9,0]],p:[[140,260,9],[420,480,0,1]],c:[880,150,[]]},
+{n:'双色迷阵',h:'穿过两道力场在上下极性踏板留下残影，再穿越双道激光抵达核心',s:[80,300],w:[[320,220,20,160]],f:[[200,0,14,220,0],[200,380,14,220,1]],p:[[460,100,0,0],[460,500,1,1]],l:[[640,6,PI/2,.4,.8,1],[760,594,-PI/2,.4,.8,0]],c:[880,300,[0,1]]},
+{n:'折返脉冲',h:'残影1沿上方通道踩下踏板，残影2从右侧绕下进门挡住激光，你再穿过力场抵达左下核心',s:[80,100],w:[[0,200,740,20],[420,220,20,120],[420,460,20,140],[220,420,60,20],[340,420,80,20],[220,500,200,20],[220,440,20,22],[220,478,20,22]],d:[[420,340,20,120,[0]]],f:[[0,462,220,16,1]],l:[[406,470,PI,.01,1.2,1],[560,6,PI/2,.35,.8,0]],p:[[660,100,0],[310,470,9]],c:[100,550,[]]},
+{n:'相位回响',h:'残影1阻挡横向激光，残影2穿过力场开启大门，最终避开激光进入核心',s:[80,500],w:[[0,240,220,20],[0,320,80,20],[160,320,60,20],[200,260,20,22],[200,298,20,22],[620,0,20,100],[620,220,20,380]],d:[[620,100,20,120,[0]]],f:[[200,282,760,16,1],[420,0,14,282,0]],l:[[6,290,0,.01,1.2,1],[790,594,-PI/2,.4,.9,1]],p:[[140,290,9],[520,120,0,1]],c:[880,140,[]]},
+{n:'中枢防线',h:'核心深藏于防线之中，双残影分别踩住两侧极性踏板以开门并激活核心',s:[80,300],w:[[360,180,240,20],[360,400,240,20],[580,200,20,200],[360,200,20,50],[360,350,20,50]],d:[[360,250,20,100,[0]]],f:[[240,0,14,600,0]],p:[[140,100,0,0],[140,500,1,1]],l:[[310,6,PI/2,.35,.8,1],[700,594,-PI/2,.35,.8,0]],c:[480,300,[1]]},
+{n:'双核前哨',h:'依次穿过力场与激光区，双残影控制极性踏板解锁终点闸门',s:[70,300],w:[[740,0,20,240],[740,360,20,240]],d:[[740,240,20,120,[0,1]]],f:[[260,0,14,600,0],[560,0,14,600,1]],l:[[410,6,PI/2,.4,.8,1],[660,594,-PI/2,.4,.8,0]],p:[[140,110,0,1],[410,490,1,0]],c:[880,300,[]]},
+{n:'脉冲矩阵',h:'在交错力场与慢速激光构成的矩阵中定位两个踏板并激活核心',s:[70,300],w:[[300,220,20,160],[600,220,20,160]],f:[[200,0,14,600,0],[450,0,14,600,1],[700,0,14,600,0]],l:[[340,6,PI/2,.35,.8,1],[560,594,-PI/2,.35,.8,0]],p:[[340,100,0],[560,500,1]],c:[880,300,[0,1]]},
+{n:'极性协奏',h:'残影1挡住激光护盾，残影2穿过力场激活极性踏板，最终闪避激光冲向核心',s:[80,500],w:[[0,250,220,20],[0,330,80,20],[160,330,60,20],[200,270,20,22],[200,308,20,22],[660,340,20,260]],d:[[660,440,20,100,[0]]],f:[[200,292,760,16,1]],l:[[6,300,0,.01,1.2,1],[540,6,PI/2,.4,.8,0]],p:[[140,300,9],[420,120,0,1]],c:[880,490,[0]]},
+{n:'初阶终章',h:'融合一切技巧！两道残影协助开门与充能，穿越力场与激光打破循环',s:[80,300],w:[[360,180,240,20],[360,400,240,20],[580,200,20,200],[360,200,20,50],[360,350,20,50]],d:[[360,250,20,100,[0]]],f:[[220,0,14,260,0],[220,340,14,260,1],[720,0,14,600,1]],l:[[290,6,PI/2,.35,.8,1],[670,594,-PI/2,.35,.8,0]],p:[[110,100,0,1],[840,500,1,0]],c:[480,300,[1],26]}
+]},
+ normal:{name:'正常模式',tl:720,sec:'12秒',lspd:1,desc:'循环 12 秒 · 标准光柱速度 (1.0×)',levels:[
+{n:'极性冲刺',h:'[空格] 切换极性 — 匹配力场颜色通过',s:[70,300],f:[[240,0,14,600,0],[570,0,14,600,1]],l:[[400,2,PI/2,0,0,0],[720,2,PI/2,0,0,1]],c:[880,300,[]]},
+{n:'光束交错',h:'绕过掩体，切换极性穿过对应颜色的激光',s:[70,120],w:[[260,0,20,420],[580,180,20,420]],l:[[165,2,PI/2,0,0,1],[430,598,-PI/2,0,0,0],[740,2,PI/2,0,0,1]],c:[880,480,[]]},
+{n:'相位挑战',h:'快速切换极性，无需残影',s:[50,300],f:[[160,0,14,600,0],[320,0,14,600,0],[480,0,14,600,0],[640,0,14,600,0],[870,0,14,600,1]],l:[[240,2,PI/2,0,0,0],[400,2,PI/2,0,0,0],[560,2,PI/2,0,0,0],[720,2,PI/2,0,0,0],[800,2,PI/2,0,0,1]],c:[925,300,[]]},
+{n:'脉冲冲刺',h:'[SHIFT] 冲刺穿越扫射激光并切换极性',s:[70,480],w:[[0,300,380,20],[520,300,440,20]],f:[[240,320,14,280,0],[700,0,14,300,1]],l:[[450,2,PI/2,.35,1.5,1],[800,2,PI/2,.25,1.8,0]],c:[880,140,[]]},
+{n:'交叉力场',h:'利用垂直与水平力场的交错空间切换相位',s:[90,140],w:[[465,288,24,24],[580,293,380,20],[0,293,280,20]],f:[[470,0,14,288,0],[470,312,14,288,1],[280,293,185,14,1],[489,293,91,14,0]],l:[[360,2,PI/2,0,0,1],[760,2,PI/2,.35,1.6,0],[150,598,-PI/2,.35,1.6,1]],c:[840,460,[]]},
+{n:'初识残影',h:'[R] 回溯 — 你的残影会留在踏板上',s:[70,300],w:[[470,0,20,250],[470,350,20,250]],d:[[470,250,20,100,[0]]],p:[[180,100,0]],c:[860,300,[]]},
+{n:'极性印记',h:'带颜色内环的踏板需要对应极性才能激活',s:[70,300],w:[[0,220,280,20],[480,0,20,250],[480,350,20,250]],d:[[480,250,20,100,[0]]],f:[[280,0,14,220,0]],p:[[140,110,0,1]],l:[[680,2,PI/2,0,0,0]],c:[860,300,[]]},
+{n:'时间同步',h:'在踏板上多停留片刻再回溯，为本体留出通行时间',s:[70,520],w:[[260,0,20,440],[660,0,20,250],[660,350,20,250]],d:[[660,250,20,100,[0]]],f:[[480,0,14,600,0]],p:[[120,80,0]],l:[[560,598,-PI/2,.35,1.8,1]],c:[860,120,[]]},
+{n:'脉冲解锁',h:'核心处于锁定状态 — 让残影激活踏板后再冲向终点',s:[80,300],w:[[480,160,20,280]],f:[[300,0,14,600,0]],p:[[140,100,0]],l:[[620,2,PI/2,.2,1.5,1],[760,598,-PI/2,.2,1.5,0]],c:[870,300,[0]]},
+{n:'双向闸门',h:'一个蓝色极性踏板同时控制两道闸门',s:[70,300],w:[[360,0,20,250],[360,350,20,250],[680,0,20,250],[680,350,20,250]],d:[[360,250,20,100,[0]],[680,250,20,100,[0]]],f:[[520,0,14,600,0]],p:[[160,500,0,0]],l:[[410,2,PI/2,.2,1.8,0],[780,598,-PI/2,.3,1.8,1]],c:[880,300,[]]},
+{n:'中继链路',h:'第二个踏板藏在第一道门之后',s:[60,300],w:[[320,0,20,250],[320,350,20,250],[640,0,20,250],[640,350,20,250]],d:[[320,250,20,100,[0]],[640,250,20,100,[1]]],p:[[150,90,0],[480,500,1,1]],c:[860,300,[]]},
+{n:'激光走廊',h:'躲避扫射光束并用残影逐级解锁两道闸门',s:[60,300],w:[[310,0,20,250],[310,350,20,250],[640,0,20,250],[640,350,20,250]],d:[[310,250,20,100,[0]],[640,250,20,100,[1]]],f:[[480,0,14,600,0]],p:[[110,510,0,0],[560,100,1,1]],l:[[250,2,PI/2,.18,1.5,1],[760,598,-PI/2,.35,1.8,0]],c:[880,300,[]]},
+{n:'力场回廊',h:'残影走上路开下门，本体走下路直抵核心',s:[70,120],w:[[220,290,740,20],[440,0,20,90],[440,190,20,100],[660,310,20,100],[660,510,20,90]],d:[[440,90,20,100,[0]],[660,410,20,100,[1]]],f:[[640,0,14,290,0]],p:[[110,500,0],[820,140,1,1]],l:[[460,598,-PI/2,0,0,1]],c:[850,460,[]]},
+{n:'交叉解锁',h:'先取右上踏板开左上之门，再开右下核心通道',s:[480,300],w:[[0,220,280,20],[280,0,20,120],[280,220,20,20],[680,360,280,20],[680,380,20,120]],d:[[280,120,20,100,[0]],[680,500,20,100,[1]]],f:[[600,380,14,220,0]],p:[[840,120,0],[120,110,1,1]],l:[[680,2,PI/2,.25,1.6,0],[380,598,-PI/2,.25,1.6,1]],c:[840,480,[]]},
+{n:'防火屏障',h:'琥珀色在节点内安全。残影可阻挡光束。',s:[80,540],w:[[0,258,180,20],[0,322,80,20],[140,322,40,20],[160,278,20,14],[160,308,20,14]],f:[[160,292,800,16,1]],l:[[6,300,0,.012,3,1]],p:[[100,300,9]],c:[860,110,[]]},
+{n:'蓝焰屏障',h:'蓝色在节点内安全。残影挡光后切换琥珀色穿过蓝力场。',s:[880,540],w:[[780,258,180,20],[880,322,80,20],[780,322,40,20],[780,278,20,14],[780,308,20,14],[380,0,20,180]],f:[[0,292,800,16,0]],l:[[954,300,PI,.012,3,0]],p:[[860,300,9]],c:[110,110,[]]},
+{n:'巡逻哨兵',h:'在炮口前方建立残影护盾，彻底遮蔽整条走廊',s:[80,140],w:[[198,280,20,40],[470,0,20,220],[470,380,20,220],[600,240,280,20],[600,340,280,20],[880,240,20,120]],f:[[660,260,14,80,1]],l:[[220,300,0,.28,1.4,1]],p:[[255,300,9]],c:[830,300,[]]},
+{n:'镜像双门',h:'上下两翼双残影协同，同时激活中继锁门',s:[70,300],w:[[200,240,360,20],[200,340,360,20],[680,0,20,250],[680,350,20,250]],d:[[680,250,20,100,[0,1]]],f:[[380,0,14,240,0],[380,360,14,240,1]],p:[[500,110,0,1],[500,490,1,0]],l:[[780,2,PI/2,.4,1.6,1]],c:[880,300,[]]},
+{n:'相位迷宫',h:'留下一具残影解锁核心，再沿S型力场迂回穿梭',s:[70,520],w:[[220,140,20,460],[480,0,20,460],[720,140,20,460]],f:[[240,140,240,14,0],[500,446,220,14,1],[740,140,220,14,0]],p:[[120,100,0]],l:[[350,2,PI/2,0,0,1],[610,598,-PI/2,0,0,0],[850,2,PI/2,.25,1.5,1]],c:[850,510,[0]]},
+{n:'双路中继',h:'两个残影。一个中继。由你掌控。',s:[70,300],w:[[590,0,20,250],[590,350,20,250],[300,230,20,140]],d:[[590,250,20,100,[0,1]]],p:[[200,90,0],[200,510,1,1]],c:[860,300,[]]},
+{n:'极性双锁',h:'分别以蓝与琥珀残影穿越力场，开启双通道闸门',s:[70,300],w:[[0,180,260,20],[0,400,260,20],[620,0,20,250],[620,350,20,250]],d:[[620,250,20,100,[0,1]]],f:[[260,0,14,180,1],[260,420,14,180,0]],p:[[130,90,0,0],[130,510,1,1]],l:[[470,2,PI/2,.35,1.5,1],[760,598,-PI/2,.35,1.8,0]],c:[880,300,[]]},
+{n:'光束截断',h:'用残影在缺口处截断光束，另一残影开启走廊门',s:[70,140],w:[[198,280,20,40],[280,0,20,260],[280,340,20,260],[540,240,140,20],[540,340,140,20],[680,0,20,260],[680,340,20,260]],d:[[680,260,20,80,[0]]],f:[[540,260,14,80,1]],l:[[220,300,0,.15,2,1]],p:[[320,300,9],[420,100,0]],c:[860,300,[]]},
+{n:'回环密室',h:'一个残影开外门，另一个在激光巡逻区解锁核心',s:[80,300],w:[[360,180,260,20],[360,400,260,20],[600,200,20,200],[360,200,20,60],[360,340,20,60]],d:[[360,260,20,80,[0]]],f:[[470,200,14,200,1]],p:[[160,90,0],[840,500,1,1]],l:[[490,2,PI/2,.7,1.3,1],[490,598,-PI/2,.7,1.3,0]],c:[540,300,[1]]},
+{n:'分秒必争',h:'善用冲刺接力折返，12秒内穿过两道门与两条通道',s:[60,520],w:[[0,380,680,20],[280,180,680,20],[680,400,20,60],[680,540,20,60],[280,0,20,50],[280,130,20,50]],d:[[680,460,20,80,[0]],[280,50,20,80,[1]]],f:[[420,400,14,200,0],[540,200,14,180,1]],p:[[200,520,0],[860,300,1,0]],l:[[560,598,-PI/2,.25,2,0],[400,378,-PI/2,.35,2,1]],c:[90,90,[]]},
+{n:'链式护盾',h:'残影负责开门，同时阻挡激光',s:[60,300],w:[[320,0,20,250],[320,350,20,250],[340,408,80,20],[480,408,40,20],[340,472,180,20],[500,428,20,14],[500,458,20,14]],d:[[320,250,20,100,[0]]],f:[[500,442,460,16,1]],l:[[346,450,0,.012,3,1]],p:[[150,90,0],[440,450,9]],c:[860,540,[]]},
+{n:'双色防线',h:'先遮蔽上方蓝色防火墙，再下行穿越闸门',s:[80,60],w:[[0,108,80,20],[140,108,40,20],[0,172,180,20],[160,128,20,14],[160,158,20,14],[520,158,20,162],[520,420,20,180]],d:[[520,320,20,100,[0]]],f:[[160,142,800,16,0]],l:[[6,150,0,.012,3,0]],p:[[100,150,9],[280,500,0,1]],c:[840,480,[]]},
+{n:'门后盲区',h:'门开启后激光会射入通道 — 派残影在门后充当盾牌',s:[70,500],w:[[158,280,20,40],[360,0,20,250],[360,350,20,250],[380,230,360,20],[380,350,360,20]],d:[[360,250,20,100,[0]]],f:[[580,250,14,100,1]],l:[[180,300,0,.012,3,1]],p:[[140,90,0],[440,300,9]],c:[860,300,[]]},
+{n:'三角协议',h:'两个残影开启核心密室，第三个残影解除核心锁定',s:[100,300],w:[[640,200,20,50],[640,350,20,50],[640,180,240,20],[640,400,240,20],[860,200,20,200]],d:[[640,250,20,100,[0,1]]],f:[[380,0,14,220,0],[380,380,14,220,1]],p:[[440,90,0,1],[440,510,1,0],[220,90,2]],l:[[580,2,PI/2,.22,1.4,1]],c:[760,300,[2]]},
+{n:'逆向护盾',h:'在顶部节点挡住下射光束，再配合开门残影穿过垂直力场',s:[80,100],w:[[438,0,20,80],[438,140,20,40],[502,0,20,180],[458,160,14,20],[488,160,14,20],[700,0,20,250],[700,350,20,250]],d:[[700,250,20,100,[0]]],f:[[472,160,16,440,1]],l:[[480,6,PI/2,.012,3,1]],p:[[480,110,9],[600,500,0]],c:[840,300,[]]},
+{n:'双重防火墙',h:'先为下方的防火墙建立护盾',s:[80,550],w:[[0,158,180,20],[0,222,80,20],[140,222,40,20],[160,178,20,14],[160,208,20,14],[780,358,180,20],[880,422,80,20],[780,422,40,20],[780,378,20,14],[780,408,20,14]],f:[[160,192,800,16,1],[0,392,800,16,1]],l:[[6,200,0,.012,3,1],[954,400,PI,.012,3,1]],p:[[100,200,9],[860,400,9]],c:[860,60,[]]},
+{n:'三阶共振',h:'三枚残影分别稳住三角节点，本体直取中枢',s:[480,300],w:[[280,160,20,120],[280,320,20,120],[660,160,20,120],[660,320,20,120]],f:[[180,0,14,220,0],[766,380,14,220,1]],p:[[90,100,0,1],[870,500,1,0],[90,500,2,1]],l:[[340,2,PI/2,.22,1.4,1],[620,598,-PI/2,.22,1.4,0]],c:[480,110,[0,1,2]]},
+{n:'交叉火力',h:'在纵横交织的扫射光束中切换极性并穿过双门',s:[70,300],w:[[260,0,20,250],[260,350,20,250],[680,0,20,250],[680,350,20,250]],d:[[260,250,20,100,[0]],[680,250,20,100,[1]]],f:[[780,0,14,600,0]],p:[[150,100,0],[480,510,1,1]],l:[[480,2,PI/2,.55,1.5,1],[674,300,PI,.28,1.4,0]],c:[880,300,[]]},
+{n:'时序矩阵',h:'四象限矩阵路由 — 三个残影接力打通右上至右下通道',s:[100,100],w:[[0,290,180,20],[280,290,190,20],[490,290,190,20],[780,290,180,20],[470,0,20,100],[470,200,20,90],[470,310,20,290]],d:[[180,290,100,20,[0]],[470,100,20,100,[1]]],f:[[240,310,14,290,0],[680,293,100,14,0]],p:[[360,90,0],[120,500,1,1],[850,110,2]],l:[[730,2,PI/2,.45,1.5,1]],c:[840,480,[2]]},
+{n:'三重中继',h:'每个残影解锁下一道门',s:[60,300],w:[[240,0,20,250],[240,350,20,250],[470,0,20,250],[470,350,20,250],[700,0,20,250],[700,350,20,250]],d:[[240,250,20,100,[0]],[470,250,20,100,[1]],[700,250,20,100,[2]]],p:[[130,90,0],[360,500,1,1],[590,90,2,0]],c:[860,300,[]]},
+{n:'熔断核心',h:'双防火墙加核心闸门 — 需要两道护盾与一枚钥匙',s:[80,540],w:[[0,358,180,20],[0,422,80,20],[140,422,40,20],[160,378,20,14],[160,408,20,14],[0,158,180,20],[0,222,80,20],[140,222,40,20],[160,178,20,14],[160,208,20,14],[560,0,20,60],[560,140,20,52]],d:[[560,60,20,80,[0]]],f:[[160,392,800,16,1],[160,192,800,16,0]],l:[[6,400,0,.012,3,1],[6,200,0,.012,3,0]],p:[[100,400,9],[100,200,9],[860,290,0]],c:[860,90,[]]},
+{n:'相位回廊',h:'蛇形回廊中三名残影各司其职，依次打开通道并解锁终点',s:[70,100],w:[[0,190,740,20],[220,390,740,20],[480,0,20,50],[480,140,20,50],[480,210,20,50],[480,340,20,50]],d:[[480,50,20,90,[0]],[480,260,20,80,[1]]],f:[[300,0,14,190,0],[640,210,14,180,1],[360,410,14,190,0]],p:[[180,100,0],[840,290,1,0],[200,300,2,0]],l:[[620,2,PI/2,.3,1.5,1],[580,598,-PI/2,.3,1.6,0]],c:[860,500,[2]]},
+{n:'双核共振',h:'先开外门，再集齐两侧力场区残影开启核心闸门',s:[80,300],w:[[280,0,20,250],[280,350,20,250],[400,180,160,20],[400,400,160,20],[400,200,20,200],[540,200,20,60],[540,340,20,60]],d:[[280,250,20,100,[0]],[540,260,20,80,[1]]],f:[[680,0,14,200,0],[680,400,14,200,1]],p:[[160,90,0],[840,90,1,1],[840,510,2,0]],l:[[360,2,PI/2,.35,1.4,1],[620,598,-PI/2,.35,1.4,0]],c:[480,300,[2]]},
+{n:'加密护盾',h:'两把钥匙加一道护盾',s:[60,300],w:[[320,0,20,250],[320,350,20,250],[340,408,80,20],[480,408,40,20],[340,472,180,20],[500,428,20,14],[500,458,20,14]],d:[[320,250,20,100,[0,1]]],f:[[500,442,460,16,1]],l:[[346,450,0,.012,3,1]],p:[[150,90,0],[150,510,1,1],[440,450,9]],c:[860,540,[]]},
+{n:'光墙矩阵',h:'屏蔽两道纵向防火墙，并在中区激活琥珀密钥开门',s:[70,300],w:[[258,0,20,80],[258,140,20,40],[322,0,20,180],[278,160,14,20],[308,160,14,20],[598,420,20,80],[598,560,20,40],[662,420,20,180],[618,420,14,20],[648,420,14,20],[780,0,20,250],[780,350,20,250]],d:[[780,250,20,100,[0]]],f:[[292,160,16,440,1],[632,0,16,440,0]],l:[[300,6,PI/2,.012,3,1],[640,594,-PI/2,.012,3,0]],p:[[300,110,9],[640,490,9],[470,90,0,1]],c:[880,300,[]]},
+{n:'量子纠缠',h:'首门之后同时藏着二门密钥与激光护盾，合理分配残影顺序',s:[70,500],w:[[358,280,20,40],[260,0,20,250],[260,350,20,250],[580,0,20,250],[580,350,20,250],[600,230,360,20],[600,350,360,20]],d:[[260,250,20,100,[0]],[580,250,20,100,[1]]],f:[[720,250,14,100,1]],l:[[380,300,0,.012,3,1]],p:[[140,100,0],[450,500,1,0],[460,300,9]],c:[860,300,[]]},
+{n:'终极防火墙',h:'双扫射激光封锁中央协议室，三残影协同破局',s:[70,300],w:[[380,180,200,20],[380,400,200,20],[560,200,20,200],[380,200,20,50],[380,350,20,50]],d:[[380,250,20,100,[0,1]]],f:[[220,0,14,240,0],[220,360,14,240,1],[720,0,14,600,0]],p:[[100,90,0,1],[100,510,1,0],[850,300,2,1]],l:[[340,2,PI/2,.22,1.6,1],[640,598,-PI/2,.25,1.5,0]],c:[480,300,[2],25]},
+{n:'系统内核',h:'三个残影。打破时间循环。',s:[60,300],w:[[400,200,160,16],[400,384,160,16],[544,216,16,168],[400,216,16,54],[400,330,16,54]],d:[[400,270,16,60,[0,1]]],p:[[90,90,0],[870,90,1,1],[90,510,2,0]],l:[[480,598,-PI/2,.85,1.1,1]],c:[490,300,[2],26]}
+]},
+ hard:{name:'困难模式',tl:495,sec:'8.25秒',lspd:1,desc:'循环 8.25 秒 · 极速高压挑战',levels:[
+{n:'极速换相',h:'快速切换极性穿越力场与激光，在弯道后折返冲刺',s:[60,150],w:[[0,290,760,20]],f:[[180,0,14,290,0],[340,0,14,290,1],[500,0,14,290,0],[660,0,14,290,1],[660,310,14,290,0],[500,310,14,290,1],[340,310,14,290,0],[180,310,14,290,1]],l:[[260,6,PI/2,0,0,0],[420,6,PI/2,0,0,1],[580,6,PI/2,0,0,0],[580,594,-PI/2,0,0,1],[420,594,-PI/2,0,0,0],[260,594,-PI/2,0,0,1]],c:[70,460,[]]},
+{n:'共振走廊',h:'绕过错位墙柱，在高频极性切换中斜穿核心区',s:[60,520],w:[[220,240,20,360],[470,0,20,360],[720,240,20,360]],f:[[140,0,14,600,0],[340,0,14,600,1],[590,0,14,600,0],[820,0,14,600,1]],l:[[290,6,PI/2,.03,3,1],[530,594,-PI/2,.03,3,0],[770,6,PI/2,.03,3,1]],c:[900,80,[]]},
+{n:'双极折返',h:'连续U型折返跑，每次过弯都要即时翻转极性',s:[60,300],w:[[0,100,960,20],[0,480,960,20],[230,120,20,240],[450,240,20,240],[670,120,20,240]],f:[[150,120,14,360,0],[230,360,20,120,1],[340,120,14,360,0],[450,120,20,120,1],[560,120,14,360,0],[670,360,20,120,1],[770,120,14,360,0]],l:[[290,126,PI/2,.02,3.5,1],[510,474,-PI/2,.02,3.5,1],[720,126,PI/2,.02,3.5,1]],c:[890,300,[]]},
+{n:'脉冲回廊',h:'利用力场与激光的交替节奏高速绕环直抵核心',s:[480,540],w:[[220,160,520,20],[220,420,520,20],[220,180,20,240],[720,180,20,80],[720,340,20,80]],f:[[360,440,14,160,0],[10,300,210,14,1],[360,0,14,160,0],[600,0,14,160,1],[740,300,220,14,0],[720,260,20,80,1]],l:[[280,594,-PI/2,.04,3.2,0],[6,220,0,.03,3.5,1],[480,6,PI/2,.04,3.2,0],[954,380,PI,.03,3.5,1]],c:[480,300,[]]},
+{n:'临界高频',h:'七道紧密排列的力场与光束，配合冲刺一气呵成',s:[50,140],w:[[0,280,820,20]],f:[[140,0,14,280,0],[240,0,14,280,1],[340,0,14,280,0],[440,0,14,280,1],[540,0,14,280,0],[640,0,14,280,1],[740,0,14,280,0],[740,300,14,300,1],[560,300,14,300,0],[380,300,14,300,1]],l:[[190,6,PI/2,0,0,0],[290,6,PI/2,0,0,1],[390,6,PI/2,0,0,0],[490,6,PI/2,0,0,1],[590,6,PI/2,0,0,0],[690,6,PI/2,0,0,1],[650,594,-PI/2,.03,3.5,1],[470,594,-PI/2,.03,3.5,0]],c:[140,460,[]]},
+{n:'八秒时差',h:'八秒时限极其紧凑，残影必须迅速到位并守住踏板',s:[70,300],w:[[0,200,400,20],[500,0,20,250],[500,350,20,250],[730,0,20,250],[730,350,20,250]],f:[[200,0,14,200,0]],d:[[500,250,20,100,[0]],[730,250,20,100,[1]]],p:[[330,100,0,1],[620,500,1,0]],c:[880,300,[]]},
+{n:'错峰拦截',h:'一名残影进驻走廊挡住光束，另一名同步开启核心锁',s:[70,500],w:[[0,230,960,20],[0,350,80,20],[180,350,780,20],[340,250,20,16],[340,334,20,16]],f:[[540,250,14,100,1]],d:[[340,266,20,68,[0]]],p:[[240,290,9],[260,500,0,1]],l:[[6,290,0,.02,3.2,1]],c:[880,300,[0]]},
+{n:'双翼协同',h:'上下两翼的残影各司其职，本体沿中路强行突防',s:[70,300],w:[[180,210,500,20],[180,370,500,20],[680,0,20,250],[680,350,20,250]],f:[[350,0,14,210,0],[350,370,14,230,1],[440,230,14,140,0]],d:[[680,250,20,100,[0,1]]],p:[[540,100,0,1],[540,500,1,0]],l:[[540,236,PI/2,.03,3.5,0]],c:[870,300,[]]},
+{n:'瞬时接力',h:'第一道门开启后立刻突入二号踏板，丝毫不能犹豫',s:[70,300],w:[[360,0,20,250],[360,350,20,250],[700,0,20,250],[700,350,20,250]],f:[[200,0,14,600,0],[530,350,14,250,1]],d:[[360,250,20,100,[0]],[700,250,20,100,[1]]],p:[[280,100,0,1],[600,500,1,0]],l:[[460,6,PI/2,.03,3,1]],c:[870,300,[0,1]]},
+{n:'极性潜行',h:'两位残影分别突破侧翼封锁，中路冲刺直取核心',s:[70,300],w:[[260,200,460,20],[260,380,460,20],[720,0,20,250],[720,350,20,250]],f:[[340,0,14,200,0],[480,0,14,200,1],[340,380,14,220,1],[480,380,14,220,0],[420,220,14,160,0],[580,220,14,160,1]],d:[[720,250,20,100,[0,1]]],p:[[620,90,0,1],[620,510,1,0]],l:[[410,6,PI/2,0,0,0],[410,594,-PI/2,0,0,1],[500,226,PI/2,0,0,0]],c:[870,300,[]]},
+{n:'镜像掩护',h:'必须让残影先封死上路激光，才能切换琥珀色穿过蓝色力场',s:[60,300],w:[[0,100,960,20],[0,200,80,20],[180,200,780,20],[140,380,820,20]],f:[[480,120,14,80,0],[340,400,14,200,0]],p:[[240,150,9],[720,500,0,1]],l:[[6,150,0,.02,3,0]],c:[870,150,[0]]},
+{n:'三线合闸',h:'三个残影必须全部在三秒内就位，方可打开三重门',s:[60,300],w:[[620,0,20,250],[620,350,20,250],[240,180,240,20],[240,400,240,20]],f:[[220,0,14,180,0],[220,420,14,180,1],[360,200,14,200,0]],d:[[620,250,20,100,[0,1,2]]],p:[[340,90,0,1],[340,510,1,0],[480,300,2,1]],c:[860,300,[]]},
+{n:'光刃风暴',h:'四道高速扫描光刃交错封路，配合极性切换与柱体掩护',s:[60,300],w:[[300,230,40,140],[600,230,40,140]],l:[[220,6,PI/2,.75,2.4,0],[450,594,-PI/2,.85,2.8,1],[680,6,PI/2,.8,3.2,0],[820,594,-PI/2,.7,2.6,1]],c:[900,300,[]]},
+{n:'交叉火力',h:'四角激光网狂暴扫射，利用中心掩体切换极性穿行',s:[70,300],w:[[340,170,50,50],[340,380,50,50],[570,170,50,50],[570,380,50,50]],f:[[480,0,14,600,0]],l:[[240,6,PI/2,.9,2.6,0],[240,594,-PI/2,.9,2.8,1],[720,6,PI/2,.9,3.0,1],[720,594,-PI/2,.9,2.5,0]],c:[890,300,[]]},
+{n:'摆钟绝境',h:'窄廊内巨幅摆动光束来回横扫，算准相位高速突进',s:[60,100],w:[[0,190,620,20],[340,380,620,20]],f:[[640,0,14,190,0],[260,210,14,170,1]],l:[[440,6,PI/2,1.2,2.8,0],[480,594,-PI/2,1.2,3.2,1],[954,285,PI,.65,3.5,0]],c:[880,490,[]]},
+{n:'高频扫射',h:'中心双面旋转阵列配合边缘激光，切勿贪步停留',s:[70,520],w:[[460,280,40,40],[240,140,20,180],[700,280,20,180]],l:[[454,300,PI,1.3,3.0,0],[506,300,0,1.3,3.0,1],[480,6,PI/2,1.1,2.6,1],[480,594,-PI/2,1.1,2.6,0]],c:[890,80,[]]},
+{n:'双极激光阵',h:'先让残影顶着弹幕踩住开关，再从主路冲向核心',s:[70,300],w:[[0,200,320,20],[740,0,20,250],[740,350,20,250]],f:[[380,0,14,200,0]],d:[[740,250,20,100,[0]]],p:[[540,90,0,1]],l:[[240,594,-PI/2,.8,2.5,0],[460,594,-PI/2,.95,3.4,1],[660,6,PI/2,.85,3.8,0],[840,6,PI/2,.6,3.0,1]],c:[880,300,[]]},
+{n:'死神节拍',h:'六道极限频率激光与三道力场交织，全程无喘息空间',s:[60,300],w:[[280,150,20,140],[280,310,20,140],[620,150,20,140],[620,310,20,140]],f:[[180,0,14,600,0],[450,0,14,600,1],[730,0,14,600,0]],l:[[260,6,PI/2,.52,3.2,1],[360,594,-PI/2,1.1,3.6,0],[530,6,PI/2,1.1,3.8,1],[680,594,-PI/2,.9,4.0,0],[830,6,PI/2,.7,3.4,1],[830,594,-PI/2,.7,3.4,0]],c:[900,300,[]]},
+{n:'时空暗礁',h:'残影既要替你屏蔽走廊激光，也要穿越火线开启外门',s:[60,320],w:[[0,240,80,20],[180,240,460,20],[640,0,20,100],[640,200,20,60],[640,240,320,20]],f:[[460,0,14,240,0],[320,260,14,340,0]],d:[[640,100,20,100,[0]]],p:[[240,140,9],[760,500,0,1]],l:[[6,140,0,.04,3.5,0],[520,594,-PI/2,.9,3.0,1],[840,594,-PI/2,.75,2.8,0]],c:[880,150,[0]]},
+{n:'锁相迷宫',h:'门锁环环相扣，两名残影必须牢牢钉在各自的极性踏板上',s:[60,300],w:[[360,0,20,240],[360,340,20,260],[380,240,360,20],[740,0,20,260],[740,340,20,260]],f:[[200,0,14,240,0],[560,260,14,340,1]],d:[[360,240,20,100,[0]],[740,260,20,80,[1]]],p:[[280,100,0,1],[640,500,1,0]],l:[[560,6,PI/2,.85,3.0,1],[840,594,-PI/2,.7,3.2,0]],c:[870,300,[0,1]]},
+{n:'逆流脉冲',h:'反向起点突袭！双残影分兵上下两路解除核心封印',s:[890,300],w:[[220,0,20,250],[220,350,20,250],[240,190,480,20],[240,390,480,20]],f:[[600,0,14,190,0],[600,410,14,190,1],[480,210,14,180,0]],d:[[220,250,20,100,[0,1]]],p:[[340,90,0,1],[340,510,1,0]],l:[[360,216,PI/2,.7,3.2,1],[640,384,-PI/2,.7,3.2,0],[120,6,PI/2,.6,2.8,1]],c:[80,300,[]]},
+{n:'棱镜牢笼',h:'三把钥匙全部带极性锁，在扫射中完成精密的三重奏',s:[70,300],w:[[400,180,180,20],[400,400,180,20],[560,200,20,200],[400,200,20,60],[400,340,20,60]],f:[[260,0,14,600,0],[700,0,14,600,1]],d:[[400,260,20,80,[0,1]]],p:[[130,90,0,1],[130,510,1,0],[840,90,2,1]],l:[[330,6,PI/2,.85,3.2,0],[640,594,-PI/2,.9,3.4,1],[790,6,PI/2,.75,2.8,0]],c:[490,300,[2],24]},
+{n:'过载矩阵',h:'前门与核心分属不同通道，三名残影的路线绝不能拖延',s:[60,300],w:[[460,0,20,240],[460,360,20,240],[200,170,180,20],[200,410,180,20]],f:[[180,0,14,170,0],[180,430,14,170,1],[640,0,14,600,0]],d:[[460,240,20,120,[0,1]]],p:[[290,80,0,1],[290,520,1,0],[740,500,2,1]],l:[[390,6,PI/2,.8,3.0,0],[560,594,-PI/2,.95,3.5,1],[820,6,PI/2,.7,3.2,0]],c:[880,150,[2]]},
+{n:'零点奇点',h:'盾牌残影、双钥匙残影缺一不可，顶住交叉扫射冲刺',s:[60,300],w:[[0,220,380,20],[0,360,380,20],[460,220,280,20],[460,360,280,20],[740,0,20,240],[740,360,20,240]],f:[[640,240,14,120,0]],d:[[740,240,20,120,[0]]],p:[[540,300,9],[260,100,0,1],[260,500,1,0]],l:[[470,300,0,.03,3.8,0],[410,6,PI/2,.55,3.2,1],[410,594,-PI/2,.55,3.4,1]],c:[880,300,[1]]},
+{n:'三重悖论',h:'环环相扣的三人接力：开门、再开门、挡光束，最后冲锋',s:[60,300],w:[[330,0,20,250],[330,350,20,250],[570,0,20,250],[570,350,20,250],[0,210,40,20],[120,210,210,20],[350,390,140,20],[590,230,370,20],[590,350,370,20]],f:[[170,0,14,210,0],[450,410,14,190,1],[760,250,14,100,0]],d:[[330,250,20,100,[0]],[570,250,20,100,[1]]],p:[[250,100,0,1],[510,510,1,0],[680,300,9]],l:[[600,300,0,.02,3.6,0],[440,6,PI/2,.75,3.2,1]],c:[890,300,[0,1]]},
+{n:'量子纠缠',h:'四象限严密封锁，三枚极性密钥串联起跨区双锁',s:[70,100],w:[[460,0,20,240],[460,290,20,20],[460,360,20,240],[120,290,340,20],[480,290,480,20]],f:[[240,0,14,290,0],[240,310,14,290,1],[700,0,14,290,1]],d:[[460,240,20,50,[0]],[460,310,20,50,[0,1]]],p:[[340,140,0,1],[340,460,1,0],[820,140,2,1]],l:[[600,6,PI/2,.9,3.5,0],[600,594,-PI/2,.9,3.5,1],[180,594,-PI/2,.6,3.0,0]],c:[860,480,[0,1,2]]},
+{n:'深渊折跃',h:'四层纵深走廊压榨每一帧时间，三残影全速就位',s:[60,510],w:[[220,170,20,430],[440,0,20,430],[660,0,20,320],[660,420,20,180]],f:[[130,0,14,600,0],[330,0,14,600,1],[550,0,14,600,0]],d:[[660,320,20,100,[0,1]]],p:[[160,90,0,1],[380,510,1,0],[590,90,2,1]],l:[[280,6,PI/2,.8,3.4,1],[500,594,-PI/2,.85,3.6,0],[780,6,PI/2,.9,3.8,1]],c:[880,100,[0,1,2]]},
+{n:'脉冲奇点',h:'中心要塞双层设防，必须同时维持三路信号与极性穿越',s:[60,300],w:[[360,180,240,20],[360,400,240,20],[580,200,20,200],[360,200,20,60],[360,340,20,60]],f:[[220,0,14,600,0],[410,200,14,200,1],[440,200,14,200,0],[720,0,14,600,1]],d:[[360,260,20,80,[0,1]]],p:[[130,90,0,1],[130,510,1,0],[840,500,2,1]],l:[[310,6,PI/2,.55,3.5,1],[660,594,-PI/2,.9,3.8,0],[820,6,PI/2,.7,3.4,1],[500,206,PI/2,.03,3.5,0]],c:[500,300,[2],24]},
+{n:'终焉时序',h:'双锁串联三重通道，在四道高频扫描刃下挑战时间极限',s:[60,300],w:[[300,0,20,250],[300,350,20,250],[620,0,20,250],[620,350,20,250],[0,180,40,20],[120,180,180,20],[400,400,220,20]],f:[[160,0,14,180,0],[460,0,14,600,1],[760,0,14,600,0]],d:[[300,250,20,100,[0,1]],[620,250,20,100,[1,2]]],p:[[230,90,0,1],[230,510,1,0],[540,510,2,1]],l:[[380,6,PI/2,.9,3.5,0],[540,6,PI/2,.85,3.8,1],[700,594,-PI/2,.9,3.6,0],[840,6,PI/2,.75,3.4,1]],c:[890,300,[0,1,2]]},
+{n:'超限内核',h:'终极循环！三名残影各守一方，连穿双色壁垒直击内核',s:[60,480],w:[[360,200,200,20],[360,380,200,20],[540,220,20,160],[360,220,20,50],[360,330,20,50]],f:[[210,0,14,200,0],[700,0,14,200,1],[700,400,14,200,0],[400,220,14,160,1],[428,220,14,160,0]],d:[[360,270,20,60,[0,1]]],p:[[110,80,0,1],[860,80,1,0],[860,520,2,1]],l:[[6,300,0,.35,3.2,1],[480,6,PI/2,1.0,3.5,0],[480,594,-PI/2,1.0,3.5,1],[660,300,0,.7,3.4,0]],c:[490,300,[2],24]}
+]},
+ tut:{name:'新手教学',tl:1200,sec:'20秒',lspd:.75,desc:'分步实战教学 · 逐一掌握全部规则',levels:[
+{n:'第一课 · 移动与核心',h:'使用 WASD / 方向键移动，SHIFT 冲刺，触碰绿色核心',s:[90,300],w:[[470,180,20,240]],c:[860,300,[]],
+ doc:'欢迎！用 <span class="tagc cb">WASD/方向键</span> 移动，按 <span class="tagc cb">SHIFT</span> 冲刺。<br>蓝色边框矩形是<b>实体墙</b>，右侧旋转的 <span class="tagc cg">绿色六边形</span> 是终点核心，触碰它即可过关！'},
+{n:'第二课 · 极性与力场',h:'力场规则：异色穿透，同色反弹',s:[90,300],f:[[330,0,14,600,0],[620,0,14,600,1]],c:[860,300,[]],
+ doc:'虚线边框区域叫<b>力场</b>，规则：<span class="tagc cg">异色穿透，同色反弹</span>！<br>你初始为 <span class="tagc cb">0 蓝色</span>，按 <span class="tagc cb">空格键</span> 可切换为 <span class="tagc ca">1 琥珀色</span>。<br>• 遇 <span class="tagc cb">蓝色力场(0)</span> → 切为 <span class="tagc ca">琥珀色(1)</span> 穿过<br>• 遇 <span class="tagc ca">琥珀力场(1)</span> → 切回 <span class="tagc cb">蓝色(0)</span> 穿过'},
+{n:'第三课 · 光线与变色',h:'光线规则：同色安全，异色致命',s:[90,300],l:[[360,6,PI/2,0,0,1],[640,6,PI/2,0,0,0]],c:[860,300,[]],
+ doc:'发光射线是<b>激光光线</b>，规则与力场<b>相反</b>：<span class="tagc cg">同色安全</span>，<span class="tagc cr">异色致命</span>！<br>• 看到 <span class="tagc ca">琥珀色光线</span> → 必须变色为 <span class="tagc ca">1 琥珀色</span> 才能安全穿过<br>• 看到 <span class="tagc cb">蓝色光线</span> → 必须变色为 <span class="tagc cb">0 蓝色</span> 才能安全穿过'},
+{n:'第四课 · 踏板与残影',h:'踩住踏板等几秒再按 [R] 回溯，让残影替你开门',s:[90,300],w:[[480,0,20,240],[480,360,20,240]],d:[[480,240,20,120,[0]]],p:[[220,130,0]],c:[860,300,[]],
+ doc:'右侧 <span class="tagc cr">红色闸门</span> 被锁定了！踩住上方圆环<b>信号踏板</b>可使门变 <span class="tagc cg">绿色</span> 开启，但离开就会关上。<br><b>操作步骤</b>：① 站上踏板<b>多等 4~5 秒</b>（残影只存在你录制的时间长度！）；② 按 <span class="tagc cb">R</span> 回溯生成<b>残影</b>帮你踩住踏板；③ 趁门开启冲向核心！'},
+{n:'第五课 · 极性限定踏板',h:'带颜色内圈的踏板必须匹配对应极性才能激活',s:[90,300],w:[[520,0,20,240],[520,360,20,240]],d:[[520,240,20,120,[0]]],p:[[240,140,0,1]],c:[860,300,[]],
+ doc:'注意上方踏板的<b>内圈是琥珀色</b>！这表示<b>极性限定踏板</b>，只有与内环同色时才会亮起。<br>残影也会记住你录制时的颜色：先按 <span class="tagc cb">空格</span> 切为 <span class="tagc ca">1 琥珀色</span> 再踩踏板，停留几秒后按 <span class="tagc cb">R</span> 回溯！'},
+{n:'第六课 · 防火墙组合',h:'先同色站进护盾点用残影挡住光线，再切异色穿过力场',s:[90,500],w:[[0,250,220,20],[0,330,80,20],[160,330,60,20],[200,270,20,22],[200,308,20,22]],f:[[200,292,760,16,1]],l:[[6,300,0,.01,1.0,1]],p:[[140,300,9]],c:[860,110,[]],
+ doc:'<b>终极组合教学</b>：横向 <span class="tagc ca">琥珀色光线</span> 与 <span class="tagc ca">琥珀色力场</span> 重合！<br>蓝色会死于光线，琥珀色会被力场弹回，怎么办？<br>① 切 <span class="tagc ca">1 琥珀色</span> 进左侧小房间圆环上，用身体<b>挡住光线 5 秒</b>；<br>② 按 <span class="tagc cb">R</span> 回溯，<b>残影</b>会替你挡住光线！<br>③ 切回 <span class="tagc cb">0 蓝色</span> 穿过琥珀色力场直取核心！'}
+]}
+};
+const BW=[[-40,-40,W+80,40],[-40,H,W+80,40],[-40,0,40,H],[W,0,40,H]];
+
+let mode='normal',LV=MODES.normal.levels,TL=720,lspd=1,best=store.normal;
+let lv=0,L,S='title',doors=[],echoes=[],P,rec,tick=0,total=0,hs=0,shake=0,skx=0,sky=0,sx=0,sy=0,glitch=0,T=0,acc=0,tmr=0,beat=0,cOn=false,hintT=0,rewLen=0,parts=[],ch={},keys={},want={},cam={x:0,y:0},dpr=1,wi={},tutDied=0,guideRet='title';
+const rg=$('#rg'),tt=$('#tt'),pl=$('#pol'),bf=$('#bf'),bfSub=$('#bf .t-sub'),br=$('#br'),bd=$('#bd'),js=$('#js'),kn=$('#kn'),rows=[...document.querySelectorAll('#tl .r')];
+const joy={x:0,y:0};let jid=null;
+const guideHtmlPC=$('#guide-body').innerHTML;
+const urlParams=new URLSearchParams(location.search);
+const isCoarse=matchMedia('(pointer:coarse)').matches||('ontouchstart'in window&&Math.min(innerWidth,innerHeight)<=900);
+let mobileMode=urlParams.has('mobile')?urlParams.get('mobile')!=='0':(typeof store.mobile==='boolean'?store.mobile:isCoarse);
+function adaptTxt(s){
+ if(!mobileMode||!s)return s;
+ return s
+  .replace(/<code>WASD<\/code>\s*或方向键/g,'<code>左下摇杆</code>')
+  .replace(/<span class="tagc cb">WASD\/方向键<\/span>/g,'<span class="tagc cb">左下摇杆</span>')
+  .replace(/WASD\s*\/\s*方向键|WASD\s*或方向键/g,'左下摇杆')
+  .replace(/按\s*<code>SHIFT<\/code>/g,'点击 <code>⚡ 冲刺</code> 按钮')
+  .replace(/按\s*<span class="tagc cb">SHIFT<\/span>/g,'点击 <span class="tagc cg">⚡ 冲刺</span> 按钮')
+  .replace(/按\s*\[SHIFT\]|可按\s*SHIFT/g,'点【冲刺】按钮')
+  .replace(/\[SHIFT\]|SHIFT/g,'【冲刺】按钮')
+  .replace(/按\s*<code>空格键<\/code>/g,'点击 <code>⇄ 变色</code> 按钮')
+  .replace(/按\s*<span class="tagc cb">空格键?<\/span>/g,'点击 <span class="tagc cb">⇄ 变色</span> 按钮')
+  .replace(/按\s*\[空格\]|按空格/g,'点【变色】按钮')
+  .replace(/\[空格\]|空格键/g,'【变色】按钮')
+  .replace(/按\s*<code>R<\/code>/g,'点击 <code>⟲ 回溯</code> 按钮')
+  .replace(/按\s*<span class="tagc cb">R<\/span>/g,'点击 <span class="tagc cb">⟲ 回溯</span> 按钮')
+  .replace(/按\s*\[R\](\s*键)?/g,'点【回溯】按钮')
+  .replace(/\[R\]/g,'【回溯】按钮')
+  .replace(/<code>R<\/code>/g,'<code>⟲ 回溯</code> 按钮')
+  .replace(/按\s*<code>P<\/code>\s*或\s*<code>ESC<\/code>/g,'点击右上角 <code>⏸ 暂停</code> 按钮');
+}
+function syncMobileUI(){
+ document.body.classList.toggle('mobile',mobileMode);
+ $('#keys-hint').innerHTML=mobileMode
+  ?'📱 手机触控模式：左下摇杆 移动 · 右下「⚡ 冲刺」「⇄ 变色」「⟲ 回溯」<br>右上「⏸ 暂停」· 点击按钮即可替代电脑键盘操作'
+  :'💻 电脑键盘模式：WASD / 方向键 移动 · SHIFT 冲刺 · 空格键 切换极性 0/1<br>R 提前回溯 · P 暂停 · 利用你的残影协同作战';
+ $('#btn-mode-toggle').textContent=mobileMode?'当前模式：📱 手机触控（点此切回电脑键盘）':'当前模式：💻 电脑键盘（点此切换手机触控）';
+ $('#pause-mode-btn').textContent=mobileMode?'切换为：💻 电脑键盘模式':'切换为：📱 手机触控模式';
+ $('#guide-body').innerHTML=mobileMode?adaptTxt(guideHtmlPC):guideHtmlPC;
+ if(L){
+  $('#hint').textContent=mode==='tut'?'':adaptTxt(L.h);
+  if(mode==='tut')$('#tut-body').innerHTML=adaptTxt(L.doc||L.h);
+ }
+}
+function setMobile(on,persist=true){mobileMode=!!on;if(persist){store.mobile=mobileMode;save()}syncMobileUI()}
+function toggleMobileMode(){setMobile(!mobileMode)}
+function enterMobile(){aud.init();setMobile(true);go('mode')}
+function enterPC(){aud.init();setMobile(false);go('mode')}
+
+function setMode(m){mode=m;const cfg=MODES[m];LV=cfg.levels;TL=cfg.tl;lspd=cfg.lspd;best=store[m]}
+function pickMode(m){setMode(m);go('sel')}
+function startTut(){setMode('tut');load(0)}
+function openGuide(){guideRet=(S==='play'||S==='pause')?'play':'title';if(S==='play')S='guide';show('guide')}
+function closeGuide(){if(guideRet==='play'){acc=0;S='play';show(null)}else go('title')}
+function togTut(){const b=$('#tut-box');b.classList.toggle('col');$('#tut-tog').textContent=b.classList.contains('col')?'展开':'收起'}
+function show(id){document.querySelectorAll('.scr').forEach(e=>e.classList.toggle('hid',e.id!==id));$('#hud').classList.toggle('hid',id==='title'||id==='mode'||id==='sel'||id==='guide');$('#tc').classList.toggle('hid',id!==null)}
+function resetJoy(){jid=null;joy.x=joy.y=0;$('#kn').style.transform=''}
+function go(n){S=n;resetJoy();if(document.activeElement)document.activeElement.blur();if(n==='sel')buildSel();if(n==='title'){if(mode==='tut')setMode('normal');setup(0)}show(n)}
+function load(i){if(i>=LV.length)return go('sel');setup(i);S='play';show(null)}
+function pause(){if(S==='play'){S='pause';resetJoy();show('pause')}}
+function resume(){if(S==='pause'){S='play';acc=0;show(null)}}
+function buildSel(){
+ const cfg=MODES[mode],cleared=Object.keys(best).length;
+ $('#sel-title').textContent='选择节点 · '+cfg.name;
+ $('#mode-bar').textContent=cfg.desc+' · 已通关 '+cleared+' / '+LV.length;
+ $('#cards').innerHTML=LV.map((l,i)=>{
+  const b=best[i],lock=mode!=='tut'&&i>0&&!best[i-1],num=String(i+1).padStart(2,'0');
+  return `<button class="card g" ${lock?'disabled':''} onclick="load(${i})"><b>${num}</b><span>${l.n}</span><small>${b?b.t.toFixed(2)+'秒 · '+b.e+'残影':lock?'🔒 未解锁':'— —'}</small></button>`;
+ }).join('');
+}
+function setup(i){lv=i;L=LV[i];['w','f','l','p'].forEach(k=>L[k]=L[k]||[]);echoes=[];total=0;parts=[];tutDied=0;
+ doors=(L.d||[]).map(d=>({x:d[0],y:d[1],w:d[2],h:d[3],r:d[4],o:0,open:false}));
+ $('#lv').textContent='['+MODES[mode].name.slice(0,2)+'] '+(i+1)+'/'+LV.length+' · '+L.n;
+ $('#hint').textContent=mode==='tut'?'':adaptTxt(L.h);hintT=mode==='tut'?0:8;
+ const tb=$('#tut-box');
+ if(mode==='tut'){tb.classList.remove('hid','col');$('#tut-tog').textContent='收起';$('#tut-title').textContent='新手教学 '+(i+1)+'/'+LV.length;$('#tut-body').innerHTML=adaptTxt(L.doc||L.h)}
+ else tb.classList.add('hid');
+ newRun()}
+function newRun(){P={x:L.s[0],y:L.s[1],vx:0,vy:0,pol:0,dc:0,tr:[]};rec={x:[],y:[],p:[]};tick=0;ch={};cOn=false;want={};acc=0;
+ doors.forEach(d=>d.open=false);L.p.forEach(p=>p.on=p.was=0);echoes.forEach(e=>e.tr=[]);echoPos(0)}
+function echoPos(k){echoes.forEach(e=>{e.on=k<e.n;if(e.on){e.x=e.xs[k];e.y=e.ys[k];e.pol=e.ps[k]}})}
+function burst(x,y,n,col,sp,dir){for(let i=0;i<n;i++){const a=dir?Math.atan2(dir[1],dir[0])+rnd(-1.2,1.2):rnd(0,7),v=rnd(.2,1)*sp;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:rnd(.3,.8),m:.8,c:col,s:rnd(1.5,4)})}if(parts.length>700)parts.splice(0,parts.length-700)}
+
+const solids=()=>[...BW,...L.w,...doors.filter(d=>!d.open).map(d=>[d.x,d.y,d.w,d.h])];
+function push(r){const qx=clamp(P.x,r[0],r[0]+r[2]),qy=clamp(P.y,r[1],r[1]+r[3]),dx=P.x-qx,dy=P.y-qy,d=Math.hypot(dx,dy);if(d>=PR)return null;let nx,ny;
+ if(d>1e-4){nx=dx/d;ny=dy/d;P.x+=nx*(PR-d);P.y+=ny*(PR-d)}
+ else{const a=P.x-r[0],b=r[0]+r[2]-P.x,t=P.y-r[1],u=r[1]+r[3]-P.y,m=Math.min(a,b,t,u);
+  if(m===a){nx=-1;ny=0;P.x=r[0]-PR}else if(m===b){nx=1;ny=0;P.x=r[0]+r[2]+PR}else if(m===t){nx=0;ny=-1;P.y=r[1]-PR}else{nx=0;ny=1;P.y=r[1]+r[3]+PR}}
+ return[nx,ny]}
+function collide(){
+ for(const r of solids()){const n=push(r);if(n){const vn=P.vx*n[0]+P.vy*n[1];if(vn<0){P.vx-=vn*n[0]*1.25;P.vy-=vn*n[1]*1.25;
+  if(-vn>150){burst(P.x-n[0]*PR,P.y-n[1]*PR,7,'#fff',170,n);aud.bump(-vn/500);shake=Math.max(shake,-vn/55);skx=n[0];sky=n[1]}}}}
+ for(const f of L.f){if(f[4]!==P.pol)continue;const n=push(f);if(n){const vn=P.vx*n[0]+P.vy*n[1];let vx=P.vx,vy=P.vy;if(vn<0){vx-=2*vn*n[0];vy-=2*vn*n[1]}
+  let sp=Math.hypot(vx,vy);if(sp<1){vx=n[0];vy=n[1];sp=1}const ns=clamp(sp*1.3+120,320,720);P.vx=vx/sp*ns;P.vy=vy/sp*ns;
+  burst(P.x-n[0]*PR,P.y-n[1]*PR,14,COL[P.pol],300,n);aud.bump(1);shake=Math.max(shake,8);skx=n[0];sky=n[1]}}}
+function rayBox(ox_,oy,dx,dy,r){let t0=-1e9,t1=1e9;for(const[o,d,lo,hi]of[[ox_,dx,r[0],r[0]+r[2]],[oy,dy,r[1],r[1]+r[3]]]){
+ if(Math.abs(d)<1e-9){if(o<lo||o>hi)return null}else{let a=(lo-o)/d,b=(hi-o)/d;if(a>b){const q=a;a=b;b=q}t0=Math.max(t0,a);t1=Math.min(t1,b)}}return t0<=t1&&t0>1e-3?t0:null}
+function rayCirc(ox_,oy,dx,dy,qx,qy,r){const fx=qx-ox_,fy=qy-oy,t=fx*dx+fy*dy;if(t<0)return null;const d2=fx*fx+fy*fy-t*t;return d2>r*r?null:Math.max(0,t-Math.sqrt(r*r-d2))}
+function beams(){const so=solids(),out=[];for(const e of L.l){const a=e[2]+e[3]*Math.sin(tick*DT*e[4]*lspd),dx=Math.cos(a),dy=Math.sin(a);let t=1600;
+ for(const r of so){const h=rayBox(e[0],e[1],dx,dy,r);if(h!==null&&h<t)t=h}
+ for(const q of echoes)if(q.on){const h=rayCirc(e[0],e[1],dx,dy,q.x,q.y,16);if(h!==null&&h<t)t=h}
+ out.push({x:e[0],y:e[1],ex:e[0]+dx*t,ey:e[1]+dy*t,p:e[5]})}return out}
+function segD(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?clamp(((px-ax)*dx+(py-ay)*dy)/l,0,1):0;return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
+
+function step(){
+ echoPos(tick);
+ let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x,iy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0)+joy.y;let m=Math.hypot(ix,iy);if(m>1){ix/=m;iy/=m;m=1}
+ if(want.pol){want.pol=0;P.pol^=1;aud.click(P.pol?1.5:.8);burst(P.x,P.y,16,COL[P.pol],220)}
+ if(P.dc>0)P.dc-=DT;
+ if(want.dash){want.dash=0;if(P.dc<=0){let dx=ix,dy=iy;if(!m){const v=Math.hypot(P.vx,P.vy);if(v>30){dx=P.vx/v;dy=P.vy/v}else{dx=1;dy=0}}P.vx=dx*560;P.vy=dy*560;P.dc=.7;aud.dash();burst(P.x,P.y,12,COL[P.pol],240)}}
+ P.vx+=ix*1700*DT;P.vy+=iy*1700*DT;const k=1/(1+6*DT);P.vx*=k;P.vy*=k;
+ P.x+=P.vx*DT;P.y+=P.vy*DT;collide();
+ rec.x.push(P.x);rec.y.push(P.y);rec.p.push(P.pol);
+ P.tr.push([P.x,P.y]);if(P.tr.length>22)P.tr.shift();
+ echoes.forEach(e=>{if(e.on){e.tr.push([e.x,e.y]);if(e.tr.length>22)e.tr.shift()}});
+ const bs=[P,...echoes.filter(e=>e.on)],n={};
+ for(const p of L.p){p.on=bs.some(b=>Math.hypot(b.x-p[0],b.y-p[1])<20&&(p[3]===undefined||b.pol===p[3]))?1:0;if(p.on)n[p[2]]=1;
+  if(p.on&&!p.was){aud.click(1.3);burst(p[0],p[1],14,PC[p[2]%4],170);hs=Math.max(hs,.02)}p.was=p.on}
+ ch=n;
+ for(const d of doors){const o=d.r.every(q=>n[q]);if(o!==d.open){d.open=o;hs=.04;shake=Math.max(shake,5);o?aud.chord(262):aud.click(.6);burst(d.x+d.w/2,d.y+d.h/2,26,o?'#52ffa8':'#ff4d6d',280)}}
+ const on=L.c[2].every(q=>n[q]);if(on&&!cOn){aud.chord(392);hs=.04;shake=Math.max(shake,6)}cOn=on;
+ tick++;
+ for(const b of beams())if(b.p!==P.pol&&segD(P.x,P.y,b.x,b.y,b.ex,b.ey)<PR+2)return die();
+ if(on&&Math.hypot(P.x-L.c[0],P.y-L.c[1])<(L.c[3]||24)+PR*.6)return win();
+ if(tick>=TL)rewind()}
+function rewind(){if(S!=='play'||rec.x.length<20)return;total+=tick*DT;
+ echoes.push({xs:rec.x,ys:rec.y,ps:rec.p,n:rec.x.length,tr:[],on:false,x:0,y:0,pol:0});if(echoes.length>3)echoes.shift();
+ rewLen=rec.x.length;S='rew';tmr=0;glitch=1;aud.sweep();shake=Math.max(shake,8);P.tr=[]}
+function die(){S='dead';tmr=0;hs=.06;shake=18;glitch=.6;tutDied=1;aud.die();burst(P.x,P.y,50,COL[P.pol],440);burst(P.x,P.y,20,'#fff',320)}
+function win(){total+=tick*DT;S='won';tmr=0;hs=.08;shake=14;aud.chord(523);aud.chord(392);burst(L.c[0],L.c[1],90,'#fff',520);burst(L.c[0],L.c[1],60,'#52ffa8',380);
+ const t=total,e=echoes.length,b=best[lv],nt=!b||t<b.t,ne=!b||e<b.e;best[lv]={t:nt?t:b.t,e:ne?e:b.e};save();wi={t,e,nt,ne,b:best[lv]}}
+function showWin(){const{t,e,nt,ne,b}=wi,last=lv>=LV.length-1;
+ if(mode==='tut'){
+  $('#wb').innerHTML=last
+   ?`<h2>🎓 新手教学全部通关！</h2><p class="big">你已掌握全部核心规则与残影技巧</p><p>接下来可以选择简单、正常或困难模式正式开始挑战！</p><button onclick="go('mode')">选择难度开始</button><button onclick="load(lv)">重练本关</button><button onclick="go('title')">返回首页</button>`
+   :`<h2>教学第 ${lv+1} 课完成</h2><p class="big">${t.toFixed(2)}秒 · ${e}个残影</p><p>做得好！准备进入下一课学习新机制</p><button onclick="load(lv+1)">下一教学关 ▸</button><button onclick="load(lv)">重练本关</button><button onclick="go('title')">返回首页</button>`;
+ }else{
+  $('#wb').innerHTML=`<h2>${last?'内核崩溃 — '+MODES[mode].name+'全通':'节点突破'}</h2><p class="big">${t.toFixed(2)}秒 · ${e}个残影</p><p>最佳 ${b.t.toFixed(2)}秒 · 最少 ${b.e}个残影 ${nt?'· ★ 新纪录 ':''}${ne?'· ★ 更少残影':''}</p><button onclick="load(lv)">重玩</button>${last?'':'<button onclick="load(lv+1)">下一关 ▸</button>'}<button onclick="go('sel')">关卡选择</button>`;
+ }
+ show('win');S='end'}
+
+function update(dt){
+ T+=dt;hintT-=dt;glitch=Math.max(0,glitch-dt*2.2);shake*=Math.exp(-9*dt);
+ if(hs>0)hs-=dt;
+ else{
+  if(S==='play'){acc=Math.min(acc+dt,.1);while(acc>=DT&&S==='play'&&hs<=0){step();acc-=DT}
+   if(S==='play'){const r=1-tick/TL;beat-=dt;if(beat<=0){aud.pulse(r);aud.drone(r);beat=lerp(.14,.85,r)}}}
+  else if(S==='rew'){tmr+=dt;const k=Math.min(1,tmr/.6),i=Math.max(0,Math.floor((1-k)*(rewLen-1)));tick=i;echoPos(i);P.x=rec.x[i];P.y=rec.y[i];P.pol=rec.p[i];
+   if(tmr>=.6){newRun();S='play'}}
+  else if(S==='dead'){tmr+=dt;if(tmr>.8){newRun();S='play'}}
+  else if(S==='won'){tmr+=dt;if(tmr>1)showWin()}
+  const dm=Math.exp(-3*dt);for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=dm;p.vy*=dm;p.l-=dt;if(p.l<=0)parts.splice(i,1)}}
+ if(P){const a=1-Math.exp(-5*dt);cam.x=lerp(cam.x,(P.x-W/2)*.14,a);cam.y=lerp(cam.y,(P.y-H/2)*.14,a)}
+ sx=(skx*.6+rnd(-1,1))*shake*.5;sy=(sky*.6+rnd(-1,1))*shake*.5}
+
+function fit(){dpr=Math.min(2,devicePixelRatio||1);const w=Math.floor(innerWidth*dpr),h=Math.floor(innerHeight*dpr);if(cv.width!==w||cv.height!==h){cv.width=off.width=tint.width=w;cv.height=off.height=tint.height=h}}
+function ribbon(c,tr,col){c.strokeStyle=col;c.lineCap='round';for(let i=1;i<tr.length;i++){c.globalAlpha=i/tr.length*.6;c.lineWidth=i/tr.length*9;c.beginPath();c.moveTo(tr[i-1][0],tr[i-1][1]);c.lineTo(tr[i][0],tr[i][1]);c.stroke()}c.globalAlpha=1}
+function chroma(col,dx){const w=tint.width,h=tint.height;tx.globalCompositeOperation='source-over';tx.clearRect(0,0,w,h);tx.drawImage(off,0,0);tx.globalCompositeOperation='multiply';tx.fillStyle=col;tx.fillRect(0,0,w,h);cx.globalCompositeOperation='lighter';cx.globalAlpha=.8;cx.drawImage(tint,dx,0)}
+function render(){
+ fit();const w=cv.width,h=cv.height,land=mobileMode&&innerHeight<480,padW=mobileMode?(land?24:16):50,padH=mobileMode?(land?96:260):180;
+ const s=Math.max(.28,Math.min((innerWidth-padW)/W,(innerHeight-padH)/H))*dpr,c=ox,cyOff=mobileMode?(land?10*dpr:-10*dpr):0;
+ c.globalCompositeOperation='source-over';c.globalAlpha=1;c.shadowBlur=0;c.setTransform(1,0,0,1,0,0);c.fillStyle='#05070f';c.fillRect(0,0,w,h);
+ c.setTransform(s,0,0,s,w/2-(W/2+cam.x+sx)*s,h/2+cyOff-(H/2+cam.y+sy)*s);
+ const glow=(col,b)=>{c.shadowColor=col;c.shadowBlur=b*s},ng=()=>{c.shadowBlur=0};
+ // warped grid
+ const nodes=[[L.c[0],L.c[1],1.5+Math.sin(T*3)*.3],...L.p.map(p=>[p[0],p[1],p.on?1.3:.4]),[P.x,P.y,.8]];
+ const wp=(x,y)=>{let X=x,Y=y;for(const n of nodes){const dx=n[0]-x,dy=n[1]-y;const f=n[2]*700/(dx*dx+dy*dy+2500);X+=dx*f;Y+=dy*f}return[X,Y]};
+ c.strokeStyle='rgba(70,110,200,.17)';c.lineWidth=1;c.beginPath();
+ for(let x=-160;x<=W+160;x+=40)for(let y=-120;y<=H+120;y+=24){const q=wp(x,y);y===-120?c.moveTo(q[0],q[1]):c.lineTo(q[0],q[1])}
+ for(let y=-120;y<=H+120;y+=40)for(let x=-160;x<=W+160;x+=24){const q=wp(x,y);x===-160?c.moveTo(q[0],q[1]):c.lineTo(q[0],q[1])}
+ c.stroke();
+ // walls
+ c.lineWidth=2;glow('#3a5cc8',10);c.strokeStyle='#4a6fd0';c.strokeRect(0,0,W,H);
+ for(const r of L.w){c.fillStyle='#0b1228';c.fillRect(...r);c.strokeRect(...r)}ng();
+ // forcefields
+ for(const f of L.f){const col=COL[f[4]];c.globalAlpha=.2+.08*Math.sin(T*6);c.fillStyle=col;c.fillRect(...f);c.globalAlpha=1;glow(col,12);c.strokeStyle=col;c.lineWidth=1.5;c.setLineDash([8,8]);c.lineDashOffset=-T*40*lspd;c.strokeRect(...f);c.setLineDash([])}
+ // doors
+ for(const d of doors){d.o=lerp(d.o,d.open?1:0,.2);const col=d.open?'#52ffa8':'#ff4d6d';c.globalAlpha=.12+.5*(1-d.o);c.fillStyle=col;c.fillRect(d.x,d.y,d.w,d.h);c.globalAlpha=1;glow(col,10);c.strokeStyle=col;c.lineWidth=2;c.strokeRect(d.x,d.y,d.w,d.h);ng();
+  d.r.forEach((q,i)=>{c.fillStyle=ch[q]?'#52ffa8':'#ff4d6d';c.fillRect(d.x+d.w/2-3,d.y+d.h/2-d.r.length*5+i*10,6,6)})}
+ // pads
+ for(const p of L.p){const col=PC[p[2]%4];glow(col,p.on?22:8);c.strokeStyle=col;c.lineWidth=2.5;c.beginPath();c.arc(p[0],p[1],18,0,7);c.stroke();c.globalAlpha=p.on?.55:.1;c.fillStyle=col;c.fill();c.globalAlpha=1;
+  if(p[3]!==undefined){c.strokeStyle=COL[p[3]];c.lineWidth=2;c.beginPath();c.arc(p[0],p[1],10,0,7);c.stroke()}}
+ // core
+ {const[x,y,rq,r=24]=L.c,col=cOn?'#52ffa8':'#ff4d6d';glow(col,26);c.strokeStyle=col;c.lineWidth=3;c.beginPath();
+  for(let i=0;i<=6;i++){const a=T*(cOn?2:.6)+i*PI/3,rr=r+4+Math.sin(T*4)*2;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.stroke();
+  c.fillStyle=col;c.globalAlpha=cOn?.5+.3*Math.sin(T*8):.2;c.beginPath();c.arc(x,y,r*.6,0,7);c.fill();c.globalAlpha=1;
+  rq.forEach((q,i)=>{const a=-T*2+i*6.283/rq.length;c.fillStyle=ch[q]?'#52ffa8':'#ff4d6d';c.beginPath();c.arc(x+Math.cos(a)*(r+16),y+Math.sin(a)*(r+16),3.5,0,7);c.fill()});ng()}
+ // lasers
+ c.globalCompositeOperation='lighter';
+ for(const b of beams()){const col=COL[b.p];glow(col,18);c.strokeStyle=col;c.lineWidth=4;c.globalAlpha=.7+.3*Math.sin(T*40);c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.ex,b.ey);c.stroke();
+  c.globalAlpha=1;c.strokeStyle='#fff';c.lineWidth=1.2;c.stroke();ng();c.fillStyle=col;c.fillRect(b.x-6,b.y-6,12,12);if(S==='play'&&hs<=0&&Math.random()<.5)burst(b.ex,b.ey,1,col,90)}
+ // echoes
+ echoes.forEach((e,i)=>{if(!e.on)return;const col=COL[e.pol];ribbon(c,e.tr,col);c.globalAlpha=.5;c.fillStyle=col;glow(col,16);c.beginPath();c.arc(e.x,e.y,PR,0,7);c.fill();c.globalAlpha=1;
+  c.strokeStyle='#fff';c.lineWidth=1.5;c.setLineDash([4,4]);c.lineDashOffset=-T*30;c.beginPath();c.arc(e.x,e.y,PR+6,0,7);c.stroke();c.setLineDash([]);ng();
+  c.fillStyle='#fff';c.font='bold 9px monospace';c.textAlign='center';c.fillText('残'+(i+1),e.x,e.y+3)});
+ // player
+ if(S!=='dead'&&S!=='title'){const col=COL[P.pol];ribbon(c,P.tr,col);glow(col,24);c.fillStyle='#fff';c.beginPath();c.arc(P.x,P.y,PR*.62,0,7);c.fill();c.strokeStyle=col;c.lineWidth=3;c.beginPath();c.arc(P.x,P.y,PR,0,7);c.stroke();
+  if(P.dc>0){c.lineWidth=2;c.beginPath();c.arc(P.x,P.y,PR+5,-1.57,-1.57+6.283*(1-P.dc/.7));c.stroke()}ng()}
+ // particles
+ for(const p of parts){c.globalAlpha=Math.max(0,p.l/p.m);c.fillStyle=p.c;c.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s)}c.globalAlpha=1;c.globalCompositeOperation='source-over';
+ // composite + glitch
+ cx.setTransform(1,0,0,1,0,0);cx.globalCompositeOperation='source-over';cx.globalAlpha=1;cx.drawImage(off,0,0);
+ if(glitch>.02){const g=glitch;chroma('#ff2a5f',-14*g*dpr);chroma('#2af0ff',14*g*dpr);cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
+  for(let i=0;i<Math.ceil(7*g);i++){const y=rnd(0,h),hh=rnd(4,44*dpr);cx.drawImage(off,0,y,w,hh,rnd(-60,60)*g*dpr,y,w,hh)}}
+ cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
+ // HUD
+ const rem=(TL-tick)/60,low=rem<(mode==='hard'?2.2:3)&&S==='play',col=COL[P.pol];
+ rg.style.strokeDashoffset=201*tick/TL;rg.style.stroke=low?'#ff4d6d':col;tt.textContent=rem.toFixed(mode==='hard'?2:1);tt.style.color=low?'#ff4d6d':'';
+ pl.textContent=P.pol;pl.style.color=pl.style.borderColor=col;pl.style.boxShadow='0 0 24px '+col+'88';
+ rows.forEach((r,i)=>{const u=r.lastChild,n=i<3?(echoes[i]?echoes[i].n:0):tick;u.children[0].style.width=n/TL*100+'%';u.children[1].style.left=tick/TL*100+'%'});
+ if(mobileMode){
+  bf.style.borderColor=col;bf.style.color=col;bf.style.background=P.pol?'rgba(255,176,32,.22)':'rgba(25,195,255,.22)';bf.style.boxShadow='0 0 22px '+col+'66';
+  bfSub.textContent=P.pol?'1 琥珀':'0 蓝色';
+  br.classList.toggle('dim',rec.x.length<20);
+  bd.classList.toggle('cd',P.dc>0);
+ }
+ $('#hint').style.opacity=hintT>0?.8:0;
+ if(mode==='tut'&&S==='play')$('#tut-live').textContent=adaptTxt(tutHint())}
+function tutHint(){
+ const sec=(tick/60).toFixed(1),onPad=L.p.some(p=>Math.hypot(P.x-p[0],P.y-p[1])<20&&(p[3]===undefined||P.pol===p[3]));
+ if(lv===0)return P.x<470?'👉 当前提示：绕过前方蓝色墙壁，向右侧绿色六边形核心移动（可按 SHIFT 冲刺）。':'🚀 就快到了！继续触碰右侧绿色核心。';
+ if(lv===1){
+  if(P.x<330)return P.pol===0?'⚠️ 前方是【蓝色力场(0)】！按 [空格] 变色为 1 琥珀色即可穿过！':'✅ 已切为 1 琥珀色（与力场异色），直接向右穿过蓝色力场！';
+  if(P.x<620)return P.pol===1?'⚠️ 前方是【琥珀力场(1)】！再按 [空格] 切回 0 蓝色即可穿过！':'✅ 已切回 0 蓝色（与力场异色），穿过它并触碰绿色核心！';
+  return'🚀 棒极了！触碰绿色核心进入下一课！';
+ }
+ if(lv===2){
+  if(tutDied&&tick<120)return'💥 刚才撞到异色激光了！记住：光线【同色安全、异色致命】，先按空格变成光线同色！';
+  if(P.x<360)return P.pol===0?'⚠️ 前方是【琥珀色光线(1)】！不切换会立刻死亡，请先按 [空格] 变成 1 琥珀色！':'✅ 与光线同色安全！直接穿过第一道琥珀色光线！';
+  if(P.x<640)return P.pol===1?'⚠️ 前方是【蓝色光线(0)】！请按 [空格] 切回 0 蓝色再通过！':'✅ 与光线同色安全！继续穿过蓝色光线并触碰核心！';
+  return'🚀 完美避险！触碰绿色核心完成本课！';
+ }
+ if(lv===3){
+  if(!echoes.length){
+   if(!onPad)return'👉 第一步：前往上方紫色圆环踏板站稳（别急着回溯）。';
+   if(tick<240)return'⏳ 很好！原地多待几秒再回溯，让残影存留更久（已站 '+sec+' 秒 / 建议 4 秒+）...';
+   return'✅ 停留时间足够了！现在按 [R] 键回溯生成残影！';
+  }
+  return doors[0].open?'🚀 残影正在替你踩住踏板，闸门变绿开启！快冲过去触碰核心！':'⏳ 残影已经失效或尚未到位，可再站上踏板多停留几秒后按 [R] 重新录制！';
+ }
+ if(lv===4){
+  if(!echoes.length){
+   if(P.pol===0)return'⚠️ 上方踏板内环是【琥珀色(1)】！请先按 [空格] 切为 1 琥珀色后再去踩。';
+   if(!onPad)return'👉 颜色正确！请移动到上方带琥珀内环的踏板上。';
+   if(tick<240)return'⏳ 踏板已点亮！原地停留几秒再按 [R]（已站 '+sec+' 秒）...';
+   return'✅ 现在按 [R] 回溯！残影会保持你的琥珀色替你开门！';
+  }
+  return doors[0].open?'🚀 琥珀残影已开启闸门！直接向右穿过并触碰核心！':'⏳ 等待或重新站在踏板上切琥珀色多停留几秒再按 [R]！';
+ }
+ if(lv===5){
+  if(tutDied&&tick<120)return'💥 被琥珀色光线击中了！先按 [空格] 切为 1 琥珀色免疫光线，再去左侧圆环挡光！';
+  if(!echoes.length){
+   if(P.pol===0)return'💡 先按 [空格] 变成 1 琥珀色（免疫光线），从下方缺口走入左侧房间！';
+   if(!onPad)return'👉 进入左侧小房间，站在圆环位置上用身体挡住向右发射的激光！';
+   if(tick<300)return'⏳ 光线已被挡住！原地多待几秒让盾牌残影更持久（已站 '+sec+' 秒 / 建议 5 秒+）...';
+   return'✅ 足够持久了！按 [R] 回溯留下【盾牌残影】！';
+  }
+  return P.pol===1?'🔄 残影正在帮你挡住光线！现在按 [空格] 切回 0 蓝色，就能穿过琥珀力场！':'🚀 光线已被残影挡住，力场也与你异色！向上穿过力场触碰绿色核心！';
+ }
+ return'';
+}
+
+let last=0;function frame(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;update(dt);render();requestAnimationFrame(frame)}
+addEventListener('keydown',e=>{const k=e.code;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault();keys[k]=1;aud.init();if(e.repeat)return;
+ if(S==='title'&&(k==='Enter'||k==='Space'))go('mode');
+ else if(S==='guide'&&k==='Escape')closeGuide();
+ else if(S==='play'){if(k==='Space')want.pol=1;else if(k==='ShiftLeft'||k==='ShiftRight')want.dash=1;else if(k==='KeyR')rewind();else if(k==='KeyP'||k==='Escape')pause()}
+ else if(S==='pause'&&(k==='KeyP'||k==='Escape'))resume();
+ else if(S==='end'&&k==='Enter')load(lv)});
+addEventListener('keyup',e=>{keys[e.code]=0});
+addEventListener('blur',()=>{keys={};pause()});
+addEventListener('pointerdown',()=>aud.init());
+function jm(e){const r=js.getBoundingClientRect(),maxR=r.width*.4,dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy),q=Math.min(d,maxR),nx=d?dx/d:0,ny=d?dy/d:0;kn.style.transform='translate('+nx*q+'px,'+ny*q+'px)';joy.x=d>10?nx*Math.min(1,d/(maxR*.8)):0;joy.y=d>10?ny*Math.min(1,d/(maxR*.8)):0}
+js.addEventListener('pointerdown',e=>{e.preventDefault();jid=e.pointerId;js.setPointerCapture(e.pointerId);aud.init();jm(e)});
+js.addEventListener('pointermove',e=>{if(e.pointerId===jid)jm(e)});
+const je=e=>{if(e.pointerId===jid){resetJoy()}};js.addEventListener('pointerup',je);js.addEventListener('pointercancel',je);
+[['#bd',()=>{want.dash=1}],['#bf',()=>{want.pol=1}],['#br',rewind],['#bp',pause]].forEach(([s,f])=>{const el=$(s);el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();aud.init();el.classList.add('act');if(S==='play')f()});const up=()=>el.classList.remove('act');el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('pointerleave',up)});
+syncMobileUI();setMode('normal');setup(0);go('title');requestAnimationFrame(frame);
+</script></body></html>
